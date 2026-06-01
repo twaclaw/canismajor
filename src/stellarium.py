@@ -197,7 +197,7 @@ class Script:
         for arg, value in self.args.items():
             if isinstance(value, list):
                 value = ", ".join(
-                    f'"{constellations.get(item, item)}"' for item in value
+                    f'"{item.lower()}"' for item in value
                 )
                 value = f"new Array({value})"
             else:
@@ -301,7 +301,7 @@ class Stellarium:
             try:
                 self.audiofiles = {
                     k.lower(): f"audio/{k}.mp3" for k in constellations
-                } | {k: f"audio/{k}.mp3" for k in self.conf["search"]["objects"]}
+                } | {k.lower(): f"audio/{k}.mp3" for k in self.conf["search"]["objects"]}
             except Exception:
                 self.playsound = False
 
@@ -353,7 +353,7 @@ class Stellarium:
         await self._post("scripts/stop")
 
     def _get_audio_file(self, sound: str) -> list[str] | None:
-        audio_files = [self.audiofiles.get(s.lower(), None) for s in sound]
+        audio_files = [self.audiofiles.get(s.lower()) for s in sound]
         audio_files = list(filter(None, audio_files))
         return audio_files
 
