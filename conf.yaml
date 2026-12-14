@@ -93,6 +93,36 @@ scripts:
       _DELAY_1: 0.005
       _DELAY_2: 3
 
+  # Total solar eclipse of 2027-08-02, close to the point of greatest eclipse
+  solar_eclipse2:
+    script_name: _solar_eclipse.ssc
+    args:
+      _LONGITUDE: 32.6396
+      _LATITUDE: 25.6872
+      _DATE_START: '"2027-08-02T08:30:00"'
+      _RATE_FAST: 300 # simulated seconds per real second
+      _RATE_SLOW: 20 # close to and during totality
+      _SUN_FOV: 2
+      _SKY_FOV: 70
+      _END_FOV: 120
+      _PAUSE: 10
+      _ATMOSPHERE: true # needed for the sky to get dark during totality
+
+  # Total lunar eclipse of 2029-06-26 (1h42m of totality), seen from Bogota.
+  lunar_eclipse2:
+    script_name: _lunar_eclipse.ssc
+    args:
+      _LONGITUDE: -74.0721
+      _LATITUDE: 4.7110
+      _DATE_START: '"2029-06-26T01:15:00"'
+      _RATE_FAST: 600
+      _RATE_SLOW: 300
+      _MOON_FOV: 4
+      _SKY_FOV: 60
+      _END_FOV: 120
+      _PAUSE: 6
+      _ATMOSPHERE: false
+
   halley:
     script_name: _comet.ssc
     args:

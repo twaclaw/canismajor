@@ -1,0 +1,137 @@
+// Solar eclipse seen from a place on Earth.
+//
+// The camera follows the Sun while the Moon passes in front of it. The phases
+// (first contact, totality or annularity, last contact) are detected on the fly
+// from the apparent positions and sizes of the Sun and the Moon, so any date and
+// place can be used: _DATE_START only has to be some minutes before the eclipse begins.
+
+include("_COMMON_SCRIPT");
+
+var longitude = _LONGITUDE;
+var latitude = _LATITUDE;
+var date_start = _DATE_START;
+var rate_fast = _RATE_FAST;
+var rate_slow = _RATE_SLOW;
+var sun_fov = _SUN_FOV;
+var sky_fov = _SKY_FOV;
+var end_fov = _END_FOV;
+var pause = _PAUSE;
+var atmosphere = _ATMOSPHERE;
+
+var DEG = Math.PI / 180.0;
+var HYSTERESIS = 0.002; // degrees, avoids flickering between phases
+var SLOW_ZONE = 0.03; // degrees around totality/annularity where time slows down
+var MAX_ITER = 12000; // safety net: 12000 x 0.1 s = 20 minutes
+
+function separation(ra1, dec1, ra2, dec2)
+{
+	var c = Math.sin(dec1 * DEG) * Math.sin(dec2 * DEG)
+		+ Math.cos(dec1 * DEG) * Math.cos(dec2 * DEG) * Math.cos((ra1 - ra2) * DEG);
+	return Math.acos(Math.min(1.0, Math.max(-1.0, c))) / DEG;
+}
+
+// Sun and Moon read at the same simulation instant (time runs while the script runs)
+function snapshot()
+{
+	var sun, moon;
+	for (var k = 0; k < 5; k++)
+	{
+		var jd = core.getJDay();
+		sun = core.getObjectInfo("Sun");
+		moon = core.getObjectInfo("Moon");
+		if (core.getJDay() == jd)
+		{
+			break;
+		}
+	}
+	return { sun: sun, moon: moon };
+}
+
+// Sun-Moon geometry as seen by the observer (topocentric RA/Dec)
+function geometry()
+{
+	var s = snapshot();
+	return {
+		sep: separation(s.sun["ra"], s.sun["dec"], s.moon["ra"], s.moon["dec"]),
+		r_sun: s.sun["size-dd"] / 2.0,
+		r_moon: s.moon["size-dd"] / 2.0
+	};
+}
+
+var home = core.getObserverLocationInfo();
+
+LandscapeMgr.setFlagAtmosphere(atmosphere);
+core.setTimeRate(0);
+core.setObserverLocation(longitude, latitude, 0, 0, "", "Earth");
+core.setDate(date_start, "utc");
+core.wait(1);
+
+core.selectObjectByName("Sun", false);
+StelMovementMgr.setFlagTracking(true);
+StelMovementMgr.zoomTo(sun_fov, 4);
+core.wait(5);
+
+core.setTimeRate(rate_fast);
+
+// 0: before, 1: partial, 2: total/annular, 3: partial again, 4: over
+var state = 0;
+var iter = 0;
+
+while (state < 4 && iter < MAX_ITER)
+{
+	var g = geometry();
+	var contact = g.r_sun + g.r_moon;
+	var central = Math.abs(g.r_moon - g.r_sun);
+
+	if (state == 0 && g.sep < contact)
+	{
+		state = 1;
+	}
+	else if (state == 1 && g.sep < central)
+	{
+		state = 2;
+		core.setTimeRate(rate_slow);
+		if (g.r_moon > g.r_sun)
+		{
+			// Totality: freeze time and look around the dark sky
+			core.wait(4);
+			core.setTimeRate(0);
+			StelMovementMgr.zoomTo(sky_fov, 5);
+			core.wait(5);
+			core.wait(pause);
+			StelMovementMgr.zoomTo(sun_fov, 4);
+			core.wait(4);
+			core.setTimeRate(rate_slow);
+		}
+	}
+	else if (state == 1 && g.sep > contact + HYSTERESIS)
+	{
+		// partial eclipse, the Moon never got in front of the whole Sun
+		state = 4;
+	}
+	else if (state == 2 && g.sep > central + HYSTERESIS)
+	{
+		state = 3;
+	}
+	else if (state == 3 && g.sep > contact + HYSTERESIS)
+	{
+		state = 4;
+	}
+
+	if (state == 1 || state == 3)
+	{
+		core.setTimeRate(g.sep < central + SLOW_ZONE ? rate_slow : rate_fast);
+	}
+
+	core.wait(0.1);
+	iter++;
+}
+
+core.setTimeRate(0);
+core.wait(3);
+
+core.setTimeRate(1);
+StelMovementMgr.setFlagTracking(false);
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+StelMovementMgr.zoomTo(end_fov, 6);

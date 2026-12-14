@@ -24,7 +24,19 @@ LandscapeMgr.setFlagCardinalPoints(false);
 
 core.setSkyCulture("modern");
 StelMovementMgr.setFlagTracking(false);
+// Deselecting a tracked object (e.g. clicking on the sky) locks the view on its
+// equatorial position, so the view keeps turning with the sky when time runs.
+if (typeof StelMovementMgr.setFlagLockEquPos === "function")
+{
+	StelMovementMgr.setFlagLockEquPos(false);
+}
 
 MarkerMgr.deleteAllMarkers();
 core.setMountMode("azimuthal");
 LabelMgr.deleteAllLabels();
+core.setTimeRate(1);
+if (typeof GridLinesMgr.setFlagUmbraCircle === "function")
+{
+	GridLinesMgr.setFlagUmbraCircle(false);
+	GridLinesMgr.setFlagPenumbraCircle(false);
+}

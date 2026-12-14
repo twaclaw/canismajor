@@ -1,0 +1,155 @@
+// Lunar eclipse seen from a place on Earth.
+//
+// The camera follows the Moon while it crosses the shadow of the Earth. The umbra
+// and penumbra circles are drawn on the sky so the shadow can be seen. The phases
+// are detected on the fly (Danjon's rule for the shadow size, Moon parallax removed),
+// so any date and place can be used: _DATE_START only has to be some minutes
+// before the Moon reaches the dark shadow (umbra).
+
+include("_COMMON_SCRIPT");
+
+var longitude = _LONGITUDE;
+var latitude = _LATITUDE;
+var date_start = _DATE_START;
+var rate_fast = _RATE_FAST;
+var rate_slow = _RATE_SLOW;
+var moon_fov = _MOON_FOV;
+var sky_fov = _SKY_FOV;
+var end_fov = _END_FOV;
+var pause = _PAUSE;
+var atmosphere = _ATMOSPHERE;
+
+var DEG = Math.PI / 180.0;
+var EARTH_RADIUS_KM = 6378.14;
+var SUN_PARALLAX_1AU = 8.794 / 3600.0;
+var HYSTERESIS = 0.01; // degrees, avoids flickering between phases
+var MAX_ITER = 12000; // safety net: 12000 x 0.1 s = 20 minutes
+
+function separation(alt1, az1, alt2, az2)
+{
+	var c = Math.sin(alt1 * DEG) * Math.sin(alt2 * DEG)
+		+ Math.cos(alt1 * DEG) * Math.cos(alt2 * DEG) * Math.cos((az1 - az2) * DEG);
+	return Math.acos(Math.min(1.0, Math.max(-1.0, c))) / DEG;
+}
+
+// The umbra/penumbra circles are not available in older Stellarium versions
+var has_shadow_circles = (typeof GridLinesMgr.setFlagUmbraCircle === "function");
+function show_shadow(flag)
+{
+	if (has_shadow_circles)
+	{
+		GridLinesMgr.setFlagUmbraCircle(flag);
+		GridLinesMgr.setFlagPenumbraCircle(flag);
+	}
+}
+
+// Sun and Moon read at the same simulation instant (time runs while the script runs)
+function snapshot()
+{
+	var sun, moon;
+	for (var k = 0; k < 5; k++)
+	{
+		var jd = core.getJDay();
+		sun = core.getObjectInfo("Sun");
+		moon = core.getObjectInfo("Moon");
+		if (core.getJDay() == jd)
+		{
+			break;
+		}
+	}
+	return { sun: sun, moon: moon };
+}
+
+// Moon vs Earth's shadow geometry (geocentric, the shadow is centered at the anti-Sun point)
+function geometry()
+{
+	var s = snapshot();
+	var parallax = Math.asin(EARTH_RADIUS_KM / s.moon["distance-km"]) / DEG;
+	var alt_moon = s.moon["altitude-geometric"] + parallax * Math.cos(s.moon["altitude-geometric"] * DEG);
+	var sun_parallax = SUN_PARALLAX_1AU / s.sun["distance"];
+	var r_sun = s.sun["size-dd"] / 2.0;
+	return {
+		sep: separation(-s.sun["altitude-geometric"], s.sun["azimuth-geometric"] + 180.0,
+				alt_moon, s.moon["azimuth-geometric"]),
+		r_umbra: 1.02 * (parallax + sun_parallax - r_sun),
+		r_moon: s.moon["size-dd"] / 2.0
+	};
+}
+
+var home = core.getObserverLocationInfo();
+
+LandscapeMgr.setFlagAtmosphere(atmosphere);
+core.setTimeRate(0);
+core.setMountMode("equatorial");
+core.setObserverLocation(longitude, latitude, 0, 0, "", "Earth");
+core.setDate(date_start, "utc");
+core.wait(1);
+
+core.selectObjectByName("Moon", false);
+StelMovementMgr.setFlagTracking(true);
+StelMovementMgr.zoomTo(moon_fov, 4);
+core.wait(5);
+show_shadow(true);
+core.wait(3);
+
+core.setTimeRate(rate_fast);
+
+// 0: outside the umbra, 1: partial, 2: total, 3: partial again, 4: over
+var state = 0;
+var iter = 0;
+
+while (state < 4 && iter < MAX_ITER)
+{
+	var g = geometry();
+	var contact = g.r_umbra + g.r_moon;
+	var inside = g.r_umbra - g.r_moon;
+
+	if (state == 0 && g.sep < contact)
+	{
+		state = 1;
+		core.setTimeRate(rate_slow);
+	}
+	else if (state == 1 && g.sep < inside)
+	{
+		// Totality: hide the circles to see the red Moon, then look at it among the stars
+		state = 2;
+		core.wait(4);
+		core.setTimeRate(0);
+		show_shadow(false);
+		core.wait(pause);
+		StelMovementMgr.zoomTo(sky_fov, 5);
+		core.wait(5);
+		core.wait(pause);
+		StelMovementMgr.zoomTo(moon_fov, 4);
+		core.wait(4);
+		show_shadow(true);
+		core.setTimeRate(rate_slow);
+	}
+	else if (state == 1 && g.sep > contact + HYSTERESIS)
+	{
+		// partial eclipse, the Moon never got completely inside the umbra
+		state = 4;
+	}
+	else if (state == 2 && g.sep > inside + HYSTERESIS)
+	{
+		state = 3;
+	}
+	else if (state == 3 && g.sep > contact + HYSTERESIS)
+	{
+		state = 4;
+	}
+
+	core.wait(0.1);
+	iter++;
+}
+
+core.setTimeRate(0);
+core.wait(3);
+
+show_shadow(false);
+core.setTimeRate(1);
+StelMovementMgr.setFlagTracking(false);
+core.setMountMode("azimuthal");
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+StelMovementMgr.zoomTo(end_fov, 6);
