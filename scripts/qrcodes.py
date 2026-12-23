@@ -78,7 +78,7 @@ def create_qr_grid(
 
 def create_qr_page(
     codes: list[tuple[str, str]],
-    cols: int = 5,
+    cols: int = 4,
     qr_size: float = 20,
     output_file: str = "output.svg",
 ):
@@ -202,13 +202,8 @@ def main():
             conf = safe_load(file)
             data = []
             if "O" in args.what:
-                # The exoplanets are only shown by their tour, they don't have a code
-                exoplanets = conf["scripts"].get("exoplanets", {}).get("args", {})
-                data.extend(
-                    k
-                    for k in conf["search"]["objects"]
-                    if k not in exoplanets.get("_PLANETS", {})
-                )
+                objects = conf["search"]["objects"]
+                data.extend(objects)
             if "S" in args.what:
                 direct_scripts = [
                     k

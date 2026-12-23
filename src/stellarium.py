@@ -310,9 +310,12 @@ class Stellarium:
 
         if self.playsound:
             try:
-                self.audiofiles = {
-                    k.lower(): f"audio/{k}.mp3" for k in constellations
-                } | {k.lower(): f"audio/{k}.mp3" for k in self.conf["search"]["objects"]}
+                # The scripts also say the names of the objects in their lists
+                names = [*constellations, *self.conf["search"]["objects"]]
+                for script in self.conf["scripts"].values():
+                    args = script["args"]
+                    names.extend(args.get("_OBJECTS_LIST", args.get("_PLANETS", [])))
+                self.audiofiles = {k.lower(): f"audio/{k}.mp3" for k in names}
             except Exception:
                 self.playsound = False
 

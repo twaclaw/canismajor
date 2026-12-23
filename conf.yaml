@@ -244,8 +244,7 @@ scripts:
   #   size: diameter, "~" if it is only an estimate (optional)
   #   picture: name used with scripts/exoplanet_picture.py (optional)
   #   delay: seconds, only if this planet needs a different time than _DELAY (optional)
-  # To say the name of a new planet, add it also to the list of objects at the end of this
-  # file and create the audio with scripts/gen_audio.py
+  # To say the name of a new planet, create the audio with scripts/gen_audio.py
   exoplanets:
     script_name: _exoplanets.ssc
     args:
@@ -405,28 +404,3 @@ search:
     - Triton
     - Pluto
     - Charon
-    - Phobos
-    - Deimos
-    - Mimas
-    - Tethys
-    - Dione
-    - Rhea
-    - Iapetus
-    - Miranda
-    - Ariel
-    - Umbriel
-    - Titania
-    - Oberon
-    - Proteus
-    - Proxima Centauri b
-    - TRAPPIST-1 e
-    - 55 Cancri e
-    - 51 Pegasi b
-    - HD 189733 b
-    - K2-18 b
-    - HR 8799
-    - HD 209458 b
-    - Kepler-186 f
-    - Kepler-22 b
-    - Kepler-452 b
-    - Poltergeist
