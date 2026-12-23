@@ -91,9 +91,8 @@ def create_qr_page(
     label_height = 4.2
     rows = -(-len(codes) // cols)
     column = (width - 2 * margin) / cols
-    free = height / 2 - 2 * margin - rows * (qr_size + label_height)
-    row_gap = free / (rows - 1) if rows > 1 else 0
-    if column < qr_size or row_gap < 0:
+    row = (height / 2 - margin) / rows
+    if column < qr_size or row < qr_size + label_height:
         raise ValueError(f"{len(codes)} codes of {qr_size} mm don't fit in half a page")
 
     content = [
@@ -106,8 +105,9 @@ def create_qr_page(
         )
         qr.add_data(data)
         qr.make(fit=True)
-        center = margin + (i % cols + 0.5) * column
-        top = margin + (i // cols) * (qr_size + label_height + row_gap)
+        in_row = min(cols, len(codes) - i // cols * cols)  # the last row is centered
+        center = width / 2 + (i % cols - (in_row - 1) / 2) * column
+        top = margin / 2 + (i // cols + 0.5) * row - (qr_size + label_height) / 2
         path = "".join(
             f"M{x},{y}h1v1h-1z"
             for y, line in enumerate(qr.get_matrix())
