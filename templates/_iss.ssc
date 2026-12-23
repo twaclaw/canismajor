@@ -1,0 +1,237 @@
+// The International Space Station crossing the evening sky, then a close up of it.
+//
+// The orbit of the station changes all the time, so there is no fixed date or place:
+// starting now, the script looks for the next time the station flies over a region
+// where the night has just begun (dark sky, but the station is still in sunlight)
+// and puts the observer there. This happens once per orbit, i.e. every 93 minutes.
+//
+// Stellarium draws the station as a point of light. For the close up, the 3D model has to
+// be installed (scripts/install_iss_model.py). Without it, this part is skipped.
+
+include("_COMMON_SCRIPT");
+
+var satellite = _SATELLITE;
+var sun_altitude = _SUN_ALTITUDE;
+var pass_rate = _PASS_RATE;
+var wide_fov = _WIDE_FOV;
+var close_fov = _CLOSE_FOV;
+var close_time = _CLOSE_TIME;
+var model_time = _MODEL_TIME;
+var model_date = _MODEL_DATE;
+var end_fov = _END_FOV;
+var show_landscape = _SHOW_LANDSCAPE;
+var atmosphere = _ATMOSPHERE;
+
+var DEG = Math.PI / 180.0;
+var MINUTE = 1.0 / 1440.0; // days
+var SIDE_OFFSET = 4.0; // degrees from the ground track, the station culminates at about 40 degrees
+var LEAD = 4.5; // minutes between the start of the pass and the culmination
+var MAX_SEARCH = 200; // minutes, a bit more than two orbits
+var MAX_ITER = 1200; // safety net: 1200 x 0.1 s = 2 minutes
+
+// Position of the station at a given time. The plugin needs some frames to update it.
+function station_at(jd)
+{
+	core.setJDay(jd);
+	core.wait(0.1);
+	return core.getObjectInfo(satellite);
+}
+
+// Altitude of the Sun seen from the point right below the station
+function sun_altitude_below(info, jd)
+{
+	var sun = core.getObjectInfo("Sun");
+	var sidereal = 280.46061837 + 360.98564736629 * (jd - 2451545.0);
+	var hour_angle = (sidereal + info["subpoint-long"] - sun["ra"]) * DEG;
+	var lat = info["subpoint-lat"] * DEG;
+	var dec = sun["dec"] * DEG;
+	return Math.asin(Math.sin(lat) * Math.sin(dec)
+		+ Math.cos(lat) * Math.cos(dec) * Math.cos(hour_angle)) / DEG;
+}
+
+// Time of the next flight over the evening side of the Earth, 0 if there is none
+function find_dusk(jd_start)
+{
+	var previous = -90.0;
+	for (var m = 0; m < MAX_SEARCH; m++)
+	{
+		var jd = jd_start + m * MINUTE;
+		var info = station_at(jd);
+		if (typeof info["subpoint-lat"] === "undefined")
+		{
+			return 0;
+		}
+		var alt = sun_altitude_below(info, jd);
+		if (previous > sun_altitude && alt <= sun_altitude)
+		{
+			return jd;
+		}
+		previous = alt;
+	}
+	return 0;
+}
+
+// A place next to the ground track, at a right angle to it
+function place_beside_track(jd)
+{
+	var a = station_at(jd);
+	var b = station_at(jd + MINUTE / 4);
+	var cos_lat = Math.cos(a["subpoint-lat"] * DEG);
+	var north = b["subpoint-lat"] - a["subpoint-lat"];
+	var d_long = b["subpoint-long"] - a["subpoint-long"];
+	d_long = d_long - 360.0 * Math.round(d_long / 360.0);
+	var east = d_long * cos_lat;
+	var norm = Math.sqrt(north * north + east * east);
+	var longitude = a["subpoint-long"] + SIDE_OFFSET * north / norm / cos_lat;
+	return {
+		latitude: a["subpoint-lat"] - SIDE_OFFSET * east / norm,
+		longitude: longitude - 360.0 * Math.round(longitude / 360.0)
+	};
+}
+
+// The 3D model flying over the Earth, seen from a camera that flies in front of it.
+// The model is far away and enlarged, see the comments in models/iss/ssystem.ini
+function show_model()
+{
+	if (typeof core.getObjectInfo("ISS Model")["distance-km"] === "undefined")
+	{
+		return;
+	}
+
+	var jd = core.getJDay();
+	var place = core.getObserverLocationInfo();
+	var scale = SolarSystem.getMinorBodyScale();
+	var had_scale = SolarSystem.getFlagMinorBodyScale();
+	var limit = StelSkyDrawer.getCustomPlanetMagnitudeLimit();
+	var had_limit = StelSkyDrawer.getFlagPlanetMagnitudeLimit();
+	var had_light_time = SolarSystem.getFlagLightTravelTime();
+
+	core.setTimeRate(0);
+	StelMovementMgr.setFlagTracking(false);
+	core.selectObjectByName("", false);
+	LandscapeMgr.setFlagLandscape(false);
+	SolarSystem.setFlagUseObjModels(true);
+	SolarSystem.setFlagLightTravelTime(false);
+	// The scale also enlarges the moons of the planets and the asteroids: hide them.
+	// They are fainter than the station (-1.1)
+	StelSkyDrawer.setCustomPlanetMagnitudeLimit(-0.9);
+	StelSkyDrawer.setFlagPlanetMagnitudeLimit(true);
+	SolarSystem.setMinorBodyScale(26800);
+	SolarSystem.setFlagMinorBodyScale(true);
+	core.setObserverLocation(0, 0, 0, 0, "", "ISS Camera");
+	core.setDate(model_date, "utc");
+	core.moveToAltAzi(-33, 270, 0.1);
+	StelMovementMgr.zoomTo(100, 0.1);
+	core.wait(1);
+
+	core.setTimeRate(pass_rate);
+	StelMovementMgr.zoomTo(60, model_time / 2);
+	core.wait(model_time);
+
+	core.setTimeRate(0);
+	SolarSystem.setFlagMinorBodyScale(had_scale);
+	SolarSystem.setMinorBodyScale(scale);
+	StelSkyDrawer.setFlagPlanetMagnitudeLimit(had_limit);
+	StelSkyDrawer.setCustomPlanetMagnitudeLimit(limit);
+	SolarSystem.setFlagLightTravelTime(had_light_time);
+	core.setObserverLocation(place["longitude"], place["latitude"], 0, 0, "", "Earth");
+	core.setJDay(jd);
+	LandscapeMgr.setFlagLandscape(show_landscape);
+	core.wait(0.5);
+	core.selectObjectByName(satellite, true);
+	StelMovementMgr.setFlagTracking(true);
+	core.setTimeRate(1);
+}
+
+if (!core.isModuleLoaded("Satellites"))
+{
+	core.output("The Satellites plugin is not enabled");
+	core.exit();
+}
+
+var home = core.getObserverLocationInfo();
+var had_hints = Satellites.getFlagHintsVisible();
+var had_meteors = false;
+if (core.isModuleLoaded("MeteorShowers"))
+{
+	had_meteors = MeteorShowers.getEnableMarker(); // the markers have labels
+	MeteorShowers.setEnableMarker(false);
+}
+
+core.setTimeRate(0);
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+Satellites.setFlagHintsVisible(true);
+Satellites.setFlagLabelsVisible(false);
+LandscapeMgr.setFlagAtmosphere(atmosphere);
+core.wait(1);
+
+var culmination = find_dusk(core.getJDay());
+
+if (culmination == 0)
+{
+	core.output("No orbit data for " + satellite);
+}
+else
+{
+	// Only the station: hide the thousands of fainter satellites
+	Satellites.setMinVFMagnitude(1);
+	Satellites.setMaxVFMagnitude(-10);
+	Satellites.setFlagVFMagnitude(true);
+
+	var place = place_beside_track(culmination);
+	core.setObserverLocation(place.longitude, place.latitude, 0, 0, "", "Earth");
+	var highest = station_at(culmination);
+
+	// 1. View from the ground: the station rises, crosses the sky
+	LandscapeMgr.setFlagLandscape(show_landscape);
+	core.moveToAltAzi(35, highest["azimuth"], 2);
+	StelMovementMgr.zoomTo(wide_fov, 2);
+	core.setJDay(culmination - LEAD * MINUTE);
+	core.wait(3);
+	core.setTimeRate(pass_rate);
+
+	var iter = 0;
+	while (core.getJDay() < culmination - 0.75 * MINUTE && iter < MAX_ITER)
+	{
+		core.wait(0.1);
+		iter++;
+	}
+
+	// 2. Close up: follow it with the telescope in real time, the stars rush by
+	core.setTimeRate(1);
+	core.selectObjectByName(satellite, true);
+	StelMovementMgr.setFlagTracking(true);
+	core.wait(3);
+	StelMovementMgr.zoomTo(close_fov, 6);
+	core.wait(6 + close_time);
+	show_model();
+
+	// 3. Back to the sky, until the station enters the shadow of the Earth or sets
+	StelMovementMgr.zoomTo(wide_fov, 4);
+	core.wait(4);
+	core.setTimeRate(pass_rate);
+	iter = 0;
+	var info = core.getObjectInfo(satellite);
+	while (info["altitude"] > 5 && info["vmag"] < 10 && iter < MAX_ITER)
+	{
+		core.wait(0.1);
+		info = core.getObjectInfo(satellite);
+		iter++;
+	}
+	core.wait(2);
+}
+
+core.setTimeRate(1);
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+Satellites.setFlagVFMagnitude(false);
+Satellites.setFlagHintsVisible(had_hints);
+if (had_meteors)
+{
+	MeteorShowers.setEnableMarker(true);
+}
+LandscapeMgr.setFlagLandscape(false);
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+StelMovementMgr.zoomTo(end_fov, 6);

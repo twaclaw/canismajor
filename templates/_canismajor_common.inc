@@ -40,3 +40,28 @@ if (typeof GridLinesMgr.setFlagUmbraCircle === "function")
 	GridLinesMgr.setFlagUmbraCircle(false);
 	GridLinesMgr.setFlagPenumbraCircle(false);
 }
+if (core.isModuleLoaded("Satellites"))
+{
+	Satellites.setFlagVFMagnitude(false);
+}
+// Settings changed by the close up of the space station. Stellarium remembers them, so
+// they have to be reset if the script was interrupted.
+if (typeof SolarSystem.setFlagMinorBodyScale === "function")
+{
+	SolarSystem.setFlagMinorBodyScale(false);
+	SolarSystem.setFlagLightTravelTime(true);
+	StelSkyDrawer.setFlagPlanetMagnitudeLimit(false);
+}
+// The planet tours turn these off for a moment
+StarMgr.setFlagStars(true);
+SolarSystem.setFlagPlanets(true);
+MilkyWay.setFlagShow(true);
+StelSkyDrawer.setAbsoluteStarScale(1.0);
+// Left by the script of the Starry Night if it was interrupted
+ScreenImageMgr.deleteAllImages();
+StelMovementMgr.moveViewport(0, 0, 0);
+// Left by the tour of the exoplanets if it was interrupted
+if (core.isModuleLoaded("Exoplanets"))
+{
+	Exoplanets.setFlagShowExoplanets(false);
+}

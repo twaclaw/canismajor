@@ -93,6 +93,91 @@ scripts:
       _DELAY_1: 0.005
       _DELAY_2: 3
 
+  # Tours of the planets: the first object is the planet, the others are its moons.
+  # These scripts have priority over the objects with the same name (see search below)
+  mercury:
+    script_name: _planet_tour.ssc
+    args: &planet_tour
+      _SKY_FOV: 100
+      _SYSTEM_MARGIN: 1.8 # width of the view of the moons, relative to the farthest one
+      _PLANET_TIME: 10 # seconds for the close up of the planet
+      _SYSTEM_TIME: 15 # seconds for the moons turning around the planet
+      _MOON_TIME: 6 # seconds for the close up of every moon
+      _FINAL_FOV: 120
+      _ATMOSPHERE: false
+      _OBJECTS_LIST:
+        - Mercury
+
+  venus:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Venus
+
+  mars:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Mars
+        - Phobos
+        - Deimos
+
+  jupiter:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Jupiter
+        - Io
+        - Europa
+        - Ganymede
+        - Callisto
+
+  saturn:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Saturn
+        - Mimas
+        - Enceladus
+        - Tethys
+        - Dione
+        - Rhea
+        - Titan
+        - Iapetus
+
+  uranus:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Uranus
+        - Miranda
+        - Ariel
+        - Umbriel
+        - Titania
+        - Oberon
+
+  neptune:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Neptune
+        - Proteus
+        - Triton
+
+  pluto:
+    script_name: _planet_tour.ssc
+    args:
+      <<: *planet_tour
+      _OBJECTS_LIST:
+        - Pluto
+        - Charon
+
   # Total solar eclipse of 2027-08-02, close to the point of greatest eclipse
   solar_eclipse2:
     script_name: _solar_eclipse.ssc
@@ -123,15 +208,139 @@ scripts:
       _PAUSE: 6
       _ATMOSPHERE: false
 
+  # The sky of Van Gogh's "The Starry Night", from the asylum of Saint-Remy-de-Provence
+  starry_night:
+    script_name: _starry_night.ssc
+    args:
+      # longitude, latitude, altitude, horizon (folder in landscapes), label
+      _PLACE: '[4.8342, 43.7767, 115, "saint_remy", "Saint-Rémy-de-Provence"]'
+      _PAINTING_TIME: 6 # seconds with the painting alone
+      _NIGHT_DATE: '"1889-07-22T02:25:00"' # UTC
+      _SKY_FOV: 30
+      _SKY_TIME: 40 # seconds with the sky and the painting side by side
+      _NAMES_AFTER: 12 # seconds until the names of the stars and planets appear
+      _END_FOV: 120
+
+  # Conjunctions proposed as the star of Bethlehem, from Jerusalem and Bethlehem.
+  # Astronomical years (-6 is 7 BC), Julian calendar, UTC
+  magi:
+    script_name: _magi.ssc
+    args:
+      _JERUSALEM: '[35.2280, 31.7762, 786, "jerusalem", "Jerusalem"]'
+      _BETHLEHEM: '[35.2076, 31.7043, 770, "bethlehem", "Bethlehem"]'
+      _DANCE_DATE: '"-0006-05-10T00:00:00"'
+      _DANCE_DAYS: 225
+      _DANCE_TIME: 30
+      _SATURN_DATE: '"-0006-12-05T16:10:00"'
+      _DAWN_DATE: '"-0002-08-12T01:45:00"'
+      _DUSK_DATE: '"-0001-06-17T17:15:00"'
+      _WIDE_FOV: 80
+      _PAUSE: 6
+      _END_FOV: 120
+
+  # Tour of famous exoplanets (needs the Exoplanets plugin).
+  # The planets are shown in this order: remove, move or add entries as needed.
+  #   star: name of the star in the catalog of the Exoplanets plugin (gives the distance)
+  #   size: diameter, "~" if it is only an estimate (optional)
+  #   picture: name used with scripts/exoplanet_picture.py (optional)
+  #   delay: seconds, only if this planet needs a different time than _DELAY (optional)
+  # To say the name of a new planet, add it also to the list of objects at the end of this
+  # file and create the audio with scripts/gen_audio.py
+  exoplanets:
+    script_name: _exoplanets.ssc
+    args:
+      _WIDE_FOV: 70
+      _STAR_FOV: 2
+      _DELAY: 8 # seconds that every planet is shown
+      _END_FOV: 120
+      _ATMOSPHERE: false
+      _PLANETS:
+        Proxima Centauri b:
+          star: Proxima Centauri
+          size: "~1x Earth"
+          picture: proxima_centauri_b
+        TRAPPIST-1 e:
+          star: TRAPPIST-1
+          size: "0.9x Earth"
+          picture: trappist_1_e
+        55 Cancri e:
+          star: 55 Cnc A
+          size: "1.9x Earth"
+          picture: 55_cancri_e
+        51 Pegasi b:
+          star: 51 Peg
+          size: "~13x Earth"
+          picture: 51_pegasi_b
+        HD 189733 b:
+          star: HD 189733 A
+          size: "13x Earth"
+          picture: hd_189733_b
+        K2-18 b:
+          star: K2-18
+          size: "2.4x Earth"
+          picture: k2_18_b
+        HR 8799:
+          star: HR 8799
+          size: "~13x Earth"
+          picture: hr_8799
+        HD 209458 b:
+          star: HD 209458
+          size: "15x Earth"
+          picture: hd_209458_b
+        Kepler-186 f:
+          star: Kepler-186
+          size: "1.2x Earth"
+          picture: kepler_186_f
+        Kepler-22 b:
+          star: Kepler-22
+          size: "2.1x Earth"
+          picture: kepler_22_b
+        Kepler-452 b:
+          star: Kepler-452
+          size: "1.6x Earth"
+          picture: kepler_452_b
+        Poltergeist:
+          star: PSR B1257+12
+          size: "~2x Earth"
+          picture: poltergeist
+
+  # Next evening pass of the International Space Station (needs the Satellites plugin)
+  iss:
+    script_name: _iss.ssc
+    args:
+      _SATELLITE: '"NORAD 25544"'
+      _SUN_ALTITUDE: -10 # at the place of the pass: dark sky, station still in sunlight
+      _PASS_RATE: 10 # simulated seconds per real second
+      _WIDE_FOV: 110
+      _CLOSE_FOV: 5
+      _CLOSE_TIME: 5
+      _MODEL_TIME: 30 # close up of the 3D model
+      _MODEL_DATE: '"2026-12-23T01:19:00"' # UTC, chosen for its good light
+      _END_FOV: 120
+      _SHOW_LANDSCAPE: true
+      _ATMOSPHERE: false
+
+  # Halley's comet on 14 March 1986, a few hours after the Giotto probe flew past it.
+  # It rises over Bogota before dawn
   halley:
     script_name: _comet.ssc
     args:
-      _INITIAL_FOV: 120
-      _FINAL_FOV: 100
-      _ATMOSPHERE: false
       _OBJECT: '"1P/Halley (1986)"'
-      _LOCATION: '"Bogota, Colombia"'
-      _DATE: '"1986:03:19T00:04:00"'
+      _PLACE: '[-74.0721, 4.7110, 2600]'
+      _DATE: '"1986-03-14T07:50:00"'
+      _RISE_RATE: 600 # simulated seconds per real second
+      _RISE_TIME: 10
+      _WIDE_FOV: 70
+      _TAIL_FOV: 3
+      _TRAVEL_DAYS: 10
+      _TRAVEL_TIME: 10
+      _NUCLEUS_SCALE: 100 # times its real size
+      _NUCLEUS_FOV: 0.0015
+      _NUCLEUS_TIME: 6
+      _TURN_RATE: 10000 # simulated seconds per real second, to see the nucleus turn
+      _END_FOV: 120
+      _SHOW_LANDSCAPE: true
+      _ATMOSPHERE: false
 
   perseus2:
     script_name: groups.ssc
@@ -196,3 +405,28 @@ search:
     - Triton
     - Pluto
     - Charon
+    - Phobos
+    - Deimos
+    - Mimas
+    - Tethys
+    - Dione
+    - Rhea
+    - Iapetus
+    - Miranda
+    - Ariel
+    - Umbriel
+    - Titania
+    - Oberon
+    - Proteus
+    - Proxima Centauri b
+    - TRAPPIST-1 e
+    - 55 Cancri e
+    - 51 Pegasi b
+    - HD 189733 b
+    - K2-18 b
+    - HR 8799
+    - HD 209458 b
+    - Kepler-186 f
+    - Kepler-22 b
+    - Kepler-452 b
+    - Poltergeist

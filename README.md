@@ -100,6 +100,16 @@ The application has a queue waiting for the names of the objects to be selected 
 
 - If the name is one of the scripts included in the official Stellarium distribution, this script will be executed without modifications.
 
+### 3D model of the International Space Station
+
+Stellarium draws the space station as a point of light. The `iss` script can also show a close up of a 3D model (credit: NASA), which has to be installed once in the Stellarium user folder, with Stellarium closed:
+
+```bash
+uv run scripts/install_iss_model.py
+```
+
+Use `--user-dir` if your Stellarium user folder is not in the default place and `--uninstall` to remove the model. Without it, the script skips the close up.
+
 ### How names are passed to the application
 
 The names can be passed to the application in one of the following ways:

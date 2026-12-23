@@ -1,0 +1,276 @@
+// The bright "stars" that the magi could have seen: the conjunctions of planets proposed
+// as the star of Bethlehem. Nobody knows if any of them was the star.
+//
+// The horizons are the real ones of Jerusalem (7 BC) and Bethlehem (the other two).
+//
+// 1. 7 BC: Jupiter and Saturn meet three times in Pisces (May, September, December).
+//    At the last meeting they are in the south after sunset: the direction of Bethlehem from Jerusalem.
+// 2. August 12, 3 BC: Venus and Jupiter close together at dawn, in Leo
+// 3. June 17, 2 BC: Venus and Jupiter almost touch each other after sunset, in Leo.
+//    To the eye they were a single star. (Later than the usual date of Herod's death, 4 BC)
+//
+// The comet of 5 BC in the Chinese records is not shown: its orbit is not known.
+// Years are astronomical: -6 is 7 BC. Dates are in the Julian calendar.
+
+include("_COMMON_SCRIPT");
+
+var place;
+var jerusalem = _JERUSALEM;
+var bethlehem = _BETHLEHEM;
+var wide_fov = _WIDE_FOV;
+var pause = _PAUSE;
+var end_fov = _END_FOV;
+var date_dance = _DANCE_DATE;
+var dance_days = _DANCE_DAYS;
+var dance_time = _DANCE_TIME;
+var date_saturn = _SATURN_DATE;
+var date_dawn = _DAWN_DATE;
+var date_dusk = _DUSK_DATE;
+
+var home = core.getObserverLocationInfo();
+var home_landscape = LandscapeMgr.getCurrentLandscapeID();
+var had_meteors = false;
+if (core.isModuleLoaded("MeteorShowers"))
+{
+	had_meteors = MeteorShowers.getEnableMarker(); // the markers have labels
+	MeteorShowers.setEnableMarker(false);
+}
+
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+	"September", "October", "November", "December"];
+var labels = [];
+var labels_height = 0;
+
+// Date and local solar time (Julian calendar before 1582, as Stellarium)
+function date_text(with_time)
+{
+	var jd = core.getJDay() + place[0] / 360 + 0.5;
+	var day_number = Math.floor(jd);
+	var minutes = Math.floor((jd - day_number) * 1440);
+	var a = day_number;
+	if (day_number >= 2299161)
+	{
+		var alpha = Math.floor((day_number - 1867216.25) / 36524.25);
+		a += 1 + alpha - Math.floor(alpha / 4);
+	}
+	var b = a + 1524;
+	var c = Math.floor((b - 122.1) / 365.25);
+	var d = Math.floor(365.25 * c);
+	var e = Math.floor((b - d) / 30.6001);
+	var day = b - d - Math.floor(30.6001 * e);
+	var month = e < 14 ? e - 1 : e - 13;
+	var year = month > 2 ? c - 4716 : c - 4715;
+	var text = day + " " + MONTHS[month - 1] + " " + (year > 0 ? year : (1 - year) + " BC");
+	if (with_time)
+	{
+		var h = Math.floor(minutes / 60);
+		var m = minutes % 60;
+		text += ", " + (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+	}
+	return text;
+}
+
+function hide_labels()
+{
+	for (var i = 0; i < labels.length; i++)
+	{
+		LabelMgr.deleteLabel(labels[i]);
+	}
+	labels = [];
+}
+
+// Place and date, at the bottom of the screen
+function show_labels(with_time)
+{
+	hide_labels();
+	labels_height = core.getScreenHeight();
+	labels.push(LabelMgr.labelScreen(place[4], 24, labels_height - 56, true, 15, "#dddddd"));
+	labels.push(LabelMgr.labelScreen(date_text(with_time), 24, labels_height - 34, true, 13, "#bbbbbb"));
+}
+
+// Names of the stars and planets
+function show_names(flag)
+{
+	StarMgr.setFlagLabels(flag);
+	SolarSystem.setFlagLabels(flag);
+}
+
+// Everything off: hides the jumps from one date to another
+function black(flag)
+{
+	StarMgr.setFlagStars(!flag);
+	SolarSystem.setFlagPlanets(!flag);
+	MilkyWay.setFlagShow(!flag);
+	LandscapeMgr.setFlagLandscape(!flag);
+	LandscapeMgr.setFlagAtmosphere(!flag);
+}
+
+// longitude, latitude, altitude, landscape with the real horizon, name
+function go_to(new_place)
+{
+	place = new_place;
+	LandscapeMgr.setCurrentLandscapeID(place[3], 0);
+	core.setObserverLocation(place[0], place[1], place[2], 0, "", "Earth");
+}
+
+// View of the horizon at a given date (UTC)
+function scene(date, alt, az, fov)
+{
+	black(true);
+	StelMovementMgr.setFlagTracking(false);
+	core.selectObjectByName("", false);
+	hide_labels();
+	show_names(false);
+	core.setTimeRate(0);
+	core.setMountMode("azimuthal");
+	core.setDate(date, "utc");
+	core.moveToAltAzi(alt, az, 0.1);
+	StelMovementMgr.zoomTo(fov, 0);
+	core.wait(1);
+	show_labels(true);
+	black(false);
+	core.wait(2);
+}
+
+// Approximate ecliptic longitude of the Moon, good to a couple of degrees
+function moon_longitude(jd)
+{
+	var d = jd - 2451545.0;
+	var anomaly = (134.96 + 13.064993 * d) * Math.PI / 180;
+	return 218.32 + 13.176396 * d + 6.29 * Math.sin(anomaly);
+}
+
+// Several months in some seconds, with the view fixed on the stars. The Moon would cross
+// it every 27 days like a comet, so those days are skipped.
+function dance(days, seconds)
+{
+	var center = core.getObjectInfo("Jupiter")["elong"];
+	var end = core.getJDay() + days;
+	core.setTimeRate(0.8 * days * 86400 / seconds); // a fifth of the days are skipped
+	var k = 0;
+	while (core.getJDay() < end && k < 6000)
+	{
+		var jd = core.getJDay();
+		var distance = moon_longitude(jd) - center;
+		distance -= 360 * Math.round(distance / 360);
+		if (distance > -50 && distance < 36)
+		{
+			core.setJDay(jd + (38 - distance) / 13.2);
+		}
+		if (k % 5 == 0)
+		{
+			LabelMgr.setLabelText(labels[1], date_text(false));
+		}
+		core.wait(0.02);
+		k++;
+	}
+	core.setTimeRate(0);
+	LabelMgr.setLabelText(labels[1], date_text(false));
+}
+
+// Center an object and zoom in
+function look_at(name, fov, duration)
+{
+	core.selectObjectByName(name, false);
+	StelMovementMgr.setFlagTracking(true);
+	StelMovementMgr.zoomTo(fov, duration);
+	core.wait(duration + 0.5);
+}
+
+// Back to the wide view
+function look_away(alt, az, fov, duration)
+{
+	StelMovementMgr.setFlagTracking(false);
+	core.selectObjectByName("", false);
+	core.moveToAltAzi(alt, az, duration);
+	StelMovementMgr.zoomTo(fov, duration);
+	core.wait(duration + 0.5);
+}
+
+function run_time(rate, seconds, with_time)
+{
+	core.setTimeRate(rate);
+	for (var i = 0; i < seconds * 5; i++)
+	{
+		core.wait(0.2);
+		if (core.getScreenHeight() != labels_height)
+		{
+			show_labels(with_time); // the size of the window has changed
+		}
+		LabelMgr.setLabelText(labels[1], date_text(with_time));
+	}
+	core.setTimeRate(0);
+	LabelMgr.setLabelText(labels[1], date_text(with_time));
+}
+
+core.setTimeRate(0);
+go_to(jerusalem);
+
+// 1. The triple conjunction: seven months among the stars of Pisces
+black(true);
+core.setDate(date_dance, "utc");
+core.setMountMode("equatorial");
+core.selectObjectByName("Jupiter", false);
+StelMovementMgr.setFlagTracking(true);
+StelMovementMgr.zoomTo(25, 0);
+core.wait(1);
+// Fixed on the stars from here on
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+StarMgr.setFlagStars(true);
+SolarSystem.setFlagPlanets(true);
+core.wait(3);
+show_labels(false);
+show_names(true);
+dance(dance_days, dance_time);
+core.wait(1);
+
+// The last meeting, after sunset
+scene(date_saturn, 32, 190, wide_fov);
+run_time(120, 5, true);
+show_names(true);
+run_time(120, 5, true);
+look_at("Jupiter", 12, 6);
+core.wait(pause);
+
+// 2. Venus and Jupiter at dawn
+black(true);
+go_to(bethlehem);
+scene(date_dawn, 25, 75, wide_fov);
+run_time(120, 7, true);
+show_names(true);
+run_time(120, 8, true);
+look_at("Venus", 2, 6);
+core.wait(pause);
+
+// 3. Venus and Jupiter at dusk: one star for the eye, two planets in a telescope
+scene(date_dusk, 25, 277, wide_fov);
+run_time(120, 7, true);
+show_names(true);
+run_time(120, 8, true);
+look_at("Venus", 10, 5);
+core.wait(pause / 2);
+StelMovementMgr.zoomTo(0.05, 8);
+core.wait(8 + pause);
+look_away(25, 277, wide_fov, 7);
+core.wait(2);
+
+black(true);
+hide_labels();
+show_names(false);
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+core.setMountMode("azimuthal");
+LandscapeMgr.setCurrentLandscapeID(home_landscape, 0);
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+core.setTimeRate(1);
+if (had_meteors)
+{
+	MeteorShowers.setEnableMarker(true);
+}
+StelMovementMgr.zoomTo(end_fov, 0);
+core.wait(0.5);
+StarMgr.setFlagStars(true);
+SolarSystem.setFlagPlanets(true);
+MilkyWay.setFlagShow(true);

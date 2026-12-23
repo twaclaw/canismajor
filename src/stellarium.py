@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 from enum import Enum, StrEnum, auto
@@ -153,11 +154,15 @@ class NamesValidator:
 
         obj_title = obj.title()
 
-        if obj_title in self.objects:
-            return obj_title, ScriptType.PARAMS_SCRIPT_OBJECTS
-
         if obj in self.standalone_scripts:
             return obj, ScriptType.STANDALONE_SCRIPT
+
+        # A script with the name of an object, e.g. "jupiter" for "Jupiter"
+        if obj_title in self.objects and obj.lower() in self.standalone_scripts:
+            return obj.lower(), ScriptType.STANDALONE_SCRIPT
+
+        if obj_title in self.objects:
+            return obj_title, ScriptType.PARAMS_SCRIPT_OBJECTS
 
         if obj_title in constellations:
             return (
@@ -200,6 +205,8 @@ class Script:
                     f'"{item.lower()}"' for item in value
                 )
                 value = f"new Array({value})"
+            elif isinstance(value, dict):
+                value = json.dumps(value)  # a JavaScript object
             else:
                 value = str(value).lower() if isinstance(value, bool) else str(value)
             self.script = self.script.replace(arg, value)
@@ -248,14 +255,18 @@ class Stellarium:
 
         self.scripts_path = scripts_path
 
-        audio_symlink = os.path.join(self.scripts_path, "audio")
-        audio_target = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "audio")
-        )
-        if not os.path.islink(audio_symlink):
-            if os.path.exists(audio_symlink):
-                os.remove(audio_symlink)
-            os.symlink(audio_target, audio_symlink)
+        repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        self._link(os.path.join(repo, "audio"), os.path.join(scripts_path, "audio"))
+        for folder in ("paintings", "exoplanets"):
+            self._link(
+                os.path.join(repo, "img", folder), os.path.join(scripts_path, folder)
+            )
+        # Stellarium looks for landscapes next to the scripts folder
+        landscapes = os.path.join(repo, "landscapes")
+        target = os.path.join(os.path.dirname(scripts_path.rstrip("/")), "landscapes")
+        os.makedirs(target, exist_ok=True)
+        for name in os.listdir(landscapes):
+            self._link(os.path.join(landscapes, name), os.path.join(target, name))
 
         scripts = conf["scripts"]
 
@@ -304,6 +315,13 @@ class Stellarium:
                 } | {k.lower(): f"audio/{k}.mp3" for k in self.conf["search"]["objects"]}
             except Exception:
                 self.playsound = False
+
+    @staticmethod
+    def _link(source: str, link: str):
+        if not os.path.islink(link):
+            if os.path.exists(link):
+                os.remove(link)
+            os.symlink(source, link)
 
     async def ainit(self):
         """
@@ -377,7 +395,8 @@ class Stellarium:
             elif param == "earth2":
                 param = self.zodiac
             else:
-                consts = self.conf["scripts"][param]["args"].get("_OBJECTS_LIST", [])
+                args = self.conf["scripts"][param]["args"]
+                consts = args.get("_OBJECTS_LIST", args.get("_PLANETS", []))
                 audio = self._get_audio_file(consts)
 
         elif script_type is ScriptType.PARAMS_SCRIPT_OBJECTS:

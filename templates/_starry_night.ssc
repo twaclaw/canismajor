@@ -1,0 +1,240 @@
+// The sky of "The Starry Night" (Vincent van Gogh, 1889) beside the painting: looking east
+// before sunrise from the asylum of Saint-Remy-de-Provence.
+//
+// The date is the one proposed by Kim et al. (2026), around July 22, 1889: a crescent Moon,
+// Venus (the big "morning star" of his letters) and the Hyades were together in the east, as
+// in the painting. The traditional date is the middle of June, but then the Moon was more
+// than half lit and far away from Venus. The question is still debated.
+
+include("_COMMON_SCRIPT");
+
+var place = _PLACE;
+var painting_time = _PAINTING_TIME;
+var sky_fov = _SKY_FOV;
+var end_fov = _END_FOV;
+var date = _NIGHT_DATE;
+var sky_time = _SKY_TIME;
+var labels_after = _NAMES_AFTER;
+
+var PAINTING_ASPECT = 1879 / 1500;
+var PAINTING_SIZES = [180, 215, 255, 300, 350, 400, 430, 470, 510, 550, 600, 650, 700, 760, 820, 890, 960, 1036, 1120,
+	1210, 1300, 1400]; // heights
+var PANEL = 0.42; // width of the painting side, as a fraction of the screen
+
+var home = core.getObserverLocationInfo();
+var home_landscape = LandscapeMgr.getCurrentLandscapeID();
+var had_meteors = false;
+if (core.isModuleLoaded("MeteorShowers"))
+{
+	had_meteors = MeteorShowers.getEnableMarker(); // the markers have labels
+	MeteorShowers.setEnableMarker(false);
+}
+
+// Shows the painting with its center at a fraction x of the width of the screen, as big as
+// possible inside a fraction of the width and of the height. Stellarium scales images
+// without smoothing, so there are copies in several sizes.
+function show_painting(x, max_width, max_height)
+{
+	var limit = Math.min(max_height * core.getScreenHeight(), max_width * core.getScreenWidth() / PAINTING_ASPECT);
+	var height = PAINTING_SIZES[0];
+	for (var i = 0; i < PAINTING_SIZES.length; i++)
+	{
+		if (PAINTING_SIZES[i] <= limit)
+		{
+			height = PAINTING_SIZES[i];
+		}
+	}
+	ScreenImageMgr.createScreenImage("painting", "paintings/starry_night_" + height + ".jpg",
+		x * core.getScreenWidth() - height * PAINTING_ASPECT / 2,
+		(core.getScreenHeight() - height) / 2, 1.0, false, 1.0, 2);
+	ScreenImageMgr.showImage("painting", true);
+	core.wait(2);
+}
+
+var drawn_size = "";
+
+// Draws the painting, again if the size of the window has changed
+function place_painting(alone)
+{
+	var size = core.getScreenWidth() + "x" + core.getScreenHeight() + alone;
+	if (size == drawn_size)
+	{
+		return;
+	}
+	drawn_size = size;
+	if (alone)
+	{
+		show_painting(0.5, 0.96, 0.96);
+	}
+	else
+	{
+		ScreenImageMgr.createScreenImage("panel", "paintings/black.png",
+			(1 - PANEL) * core.getScreenWidth(), 0, 1.0, true, 1.0, 2);
+		show_painting(1 - PANEL / 2, PANEL - 0.02, 0.9);
+	}
+}
+
+function hide_painting()
+{
+	ScreenImageMgr.showImage("painting", false);
+	core.wait(2);
+	ScreenImageMgr.deleteImage("painting");
+}
+
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+	"September", "October", "November", "December"];
+var labels = [];
+var labels_height = 0;
+
+// Date and local solar time (Julian calendar before 1582, as Stellarium)
+function date_text(with_time)
+{
+	var jd = core.getJDay() + place[0] / 360 + 0.5;
+	var day_number = Math.floor(jd);
+	var minutes = Math.floor((jd - day_number) * 1440);
+	var a = day_number;
+	if (day_number >= 2299161)
+	{
+		var alpha = Math.floor((day_number - 1867216.25) / 36524.25);
+		a += 1 + alpha - Math.floor(alpha / 4);
+	}
+	var b = a + 1524;
+	var c = Math.floor((b - 122.1) / 365.25);
+	var d = Math.floor(365.25 * c);
+	var e = Math.floor((b - d) / 30.6001);
+	var day = b - d - Math.floor(30.6001 * e);
+	var month = e < 14 ? e - 1 : e - 13;
+	var year = month > 2 ? c - 4716 : c - 4715;
+	var text = day + " " + MONTHS[month - 1] + " " + (year > 0 ? year : (1 - year) + " BC");
+	if (with_time)
+	{
+		var h = Math.floor(minutes / 60);
+		var m = minutes % 60;
+		text += ", " + (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+	}
+	return text;
+}
+
+function hide_labels()
+{
+	for (var i = 0; i < labels.length; i++)
+	{
+		LabelMgr.deleteLabel(labels[i]);
+	}
+	labels = [];
+}
+
+// Place and date, at the bottom of the screen
+function show_labels(with_time)
+{
+	hide_labels();
+	labels_height = core.getScreenHeight();
+	labels.push(LabelMgr.labelScreen(place[4], 24, labels_height - 56, true, 15, "#dddddd"));
+	labels.push(LabelMgr.labelScreen(date_text(with_time), 24, labels_height - 34, true, 13, "#bbbbbb"));
+}
+
+// Names of the stars and planets
+function show_names(flag)
+{
+	StarMgr.setFlagLabels(flag);
+	SolarSystem.setFlagLabels(flag);
+}
+
+// Everything off: hides the jumps from one date to another
+function black(flag)
+{
+	StarMgr.setFlagStars(!flag);
+	SolarSystem.setFlagPlanets(!flag);
+	MilkyWay.setFlagShow(!flag);
+	LandscapeMgr.setFlagLandscape(!flag);
+	LandscapeMgr.setFlagAtmosphere(!flag);
+}
+
+// longitude, latitude, altitude, landscape with the real horizon, name
+function go_to(new_place)
+{
+	place = new_place;
+	LandscapeMgr.setCurrentLandscapeID(place[3], 0);
+	core.setObserverLocation(place[0], place[1], place[2], 0, "", "Earth");
+}
+
+// View of the horizon at a given date (UTC)
+function scene(date, alt, az, fov)
+{
+	black(true);
+	StelMovementMgr.setFlagTracking(false);
+	core.selectObjectByName("", false);
+	hide_labels();
+	core.setTimeRate(0);
+	core.setMountMode("azimuthal");
+	core.setDate(date, "utc");
+	core.moveToAltAzi(alt, az, 0.1);
+	StelMovementMgr.zoomTo(fov, 0);
+	core.wait(1);
+	show_labels(true);
+	black(false);
+	core.wait(2);
+}
+
+function run_time(rate, seconds, with_time)
+{
+	core.setTimeRate(rate);
+	for (var i = 0; i < seconds * 5; i++)
+	{
+		core.wait(0.2);
+		if (core.getScreenHeight() != labels_height)
+		{
+			show_labels(with_time); // the size of the window has changed
+		}
+		LabelMgr.setLabelText(labels[1], date_text(with_time));
+		place_painting(false);
+	}
+	core.setTimeRate(0);
+	LabelMgr.setLabelText(labels[1], date_text(with_time));
+}
+
+core.setTimeRate(0);
+go_to(place);
+
+// The painting alone, on the whole screen
+black(true);
+for (var i = 0; i < painting_time * 2; i++)
+{
+	place_painting(true);
+	core.wait(0.5);
+}
+hide_painting();
+
+// The sky is on the left side of the screen. The painting is on the right, over a black
+// panel, so it does not cover any part of the view of the sky.
+StelMovementMgr.moveViewport(-50 * PANEL, 0, 0);
+core.wait(0.5);
+place_painting(false);
+
+// Same framing as the painting: Venus at the lower left, the Moon at the upper right
+scene(date, 18, 86, sky_fov);
+run_time(60, labels_after, true);
+show_names(true);
+core.wait(sky_time - labels_after);
+show_names(false);
+ScreenImageMgr.deleteAllImages();
+StelMovementMgr.moveViewport(0, 0, 0);
+
+black(true);
+hide_labels();
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+core.setMountMode("azimuthal");
+LandscapeMgr.setCurrentLandscapeID(home_landscape, 0);
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+core.setTimeRate(1);
+if (had_meteors)
+{
+	MeteorShowers.setEnableMarker(true);
+}
+StelMovementMgr.zoomTo(end_fov, 0);
+core.wait(0.5);
+StarMgr.setFlagStars(true);
+SolarSystem.setFlagPlanets(true);
+MilkyWay.setFlagShow(true);

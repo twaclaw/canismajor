@@ -1,0 +1,98 @@
+// Halley's comet in 1986: it rises before dawn, the telescope shows its tails while it moves
+// among the stars, and then a dive through the coma down to the nucleus.
+//
+// The tails, the coma and the 3D model of the nucleus are part of Stellarium. The nucleus is
+// only 15 km long and it is seen from the Earth, so it is enlarged for the close up. The close
+// up needs no other view point: the glow of the coma fades out in a very narrow field of view.
+
+include("_COMMON_SCRIPT");
+
+var comet = _OBJECT;
+var place = _PLACE; // longitude, latitude, altitude
+var date = _DATE; // UTC, when the comet has just risen
+var rise_rate = _RISE_RATE;
+var rise_time = _RISE_TIME;
+var wide_fov = _WIDE_FOV;
+var tail_fov = _TAIL_FOV;
+var travel_days = _TRAVEL_DAYS;
+var travel_time = _TRAVEL_TIME;
+var nucleus_scale = _NUCLEUS_SCALE;
+var nucleus_fov = _NUCLEUS_FOV;
+var nucleus_time = _NUCLEUS_TIME;
+var turn_rate = _TURN_RATE;
+var end_fov = _END_FOV;
+var show_landscape = _SHOW_LANDSCAPE;
+var atmosphere = _ATMOSPHERE;
+
+var home = core.getObserverLocationInfo();
+var had_models = SolarSystem.getFlagUseObjModels();
+var scale = SolarSystem.getMinorBodyScale();
+var had_meteors = false;
+if (core.isModuleLoaded("MeteorShowers"))
+{
+	had_meteors = MeteorShowers.getEnableMarker(); // the markers have labels
+	MeteorShowers.setEnableMarker(false);
+}
+
+// 1. The comet rises
+core.setTimeRate(0);
+core.setObserverLocation(place[0], place[1], place[2], 0, "", "Earth");
+core.setDate(date, "utc");
+LandscapeMgr.setFlagAtmosphere(atmosphere);
+LandscapeMgr.setFlagLandscape(show_landscape);
+core.wait(0.5);
+core.moveToAltAzi(wide_fov / 4, core.getObjectInfo(comet)["azimuth"], 2);
+StelMovementMgr.zoomTo(wide_fov, 2);
+core.wait(3);
+core.selectObjectByName(comet, true);
+core.setTimeRate(rise_rate);
+core.wait(rise_time);
+
+// 2. Through the telescope: the tails appear
+core.setTimeRate(1);
+core.moveToSelectedObject(3);
+core.wait(3.2);
+core.selectObjectByName(comet, false);
+StelMovementMgr.setFlagTracking(true); // after the selection, which stops the tracking
+StelMovementMgr.zoomTo(tail_fov, 8);
+StelMovementMgr.moveViewport(0, -25, 8);
+core.wait(11);
+
+// 3. Some days in a few seconds
+LandscapeMgr.setFlagLandscape(false);
+core.setMountMode("equatorial");
+StelMovementMgr.moveViewport(-25, 0, 2);
+core.wait(2);
+core.setTimeRate(travel_days * 86400 / travel_time);
+core.wait(travel_time);
+core.setTimeRate(1);
+core.wait(1);
+
+// 4. Close up of the nucleus
+SolarSystem.setFlagUseObjModels(true);
+SolarSystem.setMinorBodyScale(nucleus_scale);
+SolarSystem.setFlagMinorBodyScale(true);
+StelMovementMgr.moveViewport(0, 0, 3);
+StelMovementMgr.zoomTo(nucleus_fov, 10);
+core.wait(6);
+core.setTimeRate(turn_rate);
+core.wait(4 + nucleus_time);
+core.setTimeRate(1);
+
+// 5. Back to the comet and home
+StelMovementMgr.zoomTo(tail_fov, 5);
+core.wait(6);
+SolarSystem.setFlagMinorBodyScale(false);
+SolarSystem.setMinorBodyScale(scale);
+SolarSystem.setFlagUseObjModels(had_models);
+StelMovementMgr.zoomTo(end_fov, 5);
+core.wait(5);
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+if (had_meteors)
+{
+	MeteorShowers.setEnableMarker(true);
+}
+core.setMountMode("azimuthal");
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");

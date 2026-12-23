@@ -1,0 +1,179 @@
+// Tour of the exoplanets in the configuration file (needs the Exoplanets plugin).
+//
+// The sky is on the left: the view goes to the star of every planet, which in some cases is
+// too faint to be drawn. A picture of the planet is on the right. Almost all the pictures are
+// artist's concepts: only the planets of HR 8799 have been photographed.
+// The distances come from the catalog of the plugin.
+
+include("_COMMON_SCRIPT");
+
+var planets = _PLANETS; // name: { star, size, picture, delay }
+var names = Object.keys(planets);
+var audio = _AUDIO;
+var wide_fov = _WIDE_FOV;
+var star_fov = _STAR_FOV;
+var default_delay = _DELAY; // seconds
+var end_fov = _END_FOV;
+var atmosphere = _ATMOSPHERE;
+
+var LIGHT_YEARS = 3.26156; // in a parsec
+var PANEL = 0.42; // width of the picture side, as a fraction of the screen
+// Stellarium scales images without smoothing, so there are copies in several sizes
+var PICTURE_SIZES = [200, 240, 290, 340, 400, 480, 570, 680, 810, 960];
+
+var labels = [];
+
+function hide_labels()
+{
+	for (var i = 0; i < labels.length; i++)
+	{
+		LabelMgr.deleteLabel(labels[i]);
+	}
+	labels = [];
+}
+
+// The information of the star comes from the catalog of exoplanets, in parsecs, or from the
+// catalog of stars, in light years
+function distance_text(info)
+{
+	var distance = info["distance-ly"] || info["distance"] * LIGHT_YEARS;
+	if (!(distance > 0))
+	{
+		return "";
+	}
+	var text = distance < 10 ? distance.toFixed(1) : String(Math.round(distance));
+	return text.replace(/\B(?=(\d{3})+$)/g, ",") + " light-years";
+}
+
+// Name, distance and size at the bottom of the sky
+function show_labels(name, info)
+{
+	var bottom = core.getScreenHeight();
+	hide_labels();
+	labels.push(LabelMgr.labelScreen(name, 24, bottom - 74, true, 15, "#dddddd"));
+	labels.push(LabelMgr.labelScreen(distance_text(info), 24, bottom - 52, true, 13, "#bbbbbb"));
+	labels.push(LabelMgr.labelScreen(planets[name]["size"] || "", 24, bottom - 34, true, 13, "#bbbbbb"));
+}
+
+function show_picture(picture)
+{
+	var width = core.getScreenWidth();
+	var height = core.getScreenHeight();
+	var limit = Math.min((PANEL - 0.02) * width, 0.85 * height);
+	var size = PICTURE_SIZES[0];
+	for (var i = 0; i < PICTURE_SIZES.length; i++)
+	{
+		if (PICTURE_SIZES[i] <= limit)
+		{
+			size = PICTURE_SIZES[i];
+		}
+	}
+	ScreenImageMgr.createScreenImage("planet", "exoplanets/" + picture + "_" + size + ".jpg",
+		(1 - PANEL / 2) * width - size / 2, (height - size) / 2, 1.0, false, 1.0, 1.5);
+	ScreenImageMgr.showImage("planet", true);
+	// Labels are drawn below the black panel, so the credit is an image too
+	ScreenImageMgr.createScreenImage("credit", "exoplanets/" + picture + "_credit.png",
+		(1 - PANEL) * width + 10, (height + size) / 2 + 6, 1.0, false, 0.8, 1.5);
+	ScreenImageMgr.showImage("credit", true);
+}
+
+function hide_picture()
+{
+	ScreenImageMgr.showImage("planet", false);
+	ScreenImageMgr.showImage("credit", false);
+}
+
+if (!core.isModuleLoaded("Exoplanets"))
+{
+	core.output("The Exoplanets plugin is not enabled");
+	core.exit();
+}
+
+var had_exoplanets = Exoplanets.getFlagShowExoplanets();
+var had_names = Exoplanets.getFlagShowExoplanetsDesignations();
+var had_meteors = false;
+if (core.isModuleLoaded("MeteorShowers"))
+{
+	had_meteors = MeteorShowers.getEnableMarker(); // the markers have labels
+	MeteorShowers.setEnableMarker(false);
+}
+
+// Audio files that exist, by the name of the planet
+var sounds = {};
+for (var i = 0; i < audio.length; i++)
+{
+	for (var k = 0; k < names.length; k++)
+	{
+		if (String(audio[i]).toLowerCase() == "audio/" + names[k].toLowerCase() + ".mp3")
+		{
+			core.loadSound(audio[i], names[k]);
+			sounds[names[k]] = true;
+		}
+	}
+}
+
+core.setDate("now");
+core.setTimeRate(0);
+LandscapeMgr.setFlagAtmosphere(atmosphere);
+core.setMountMode("equatorial");
+StelMovementMgr.zoomTo(wide_fov, 3);
+
+// The sky with a marker on every known planetary system
+Exoplanets.setFlagShowExoplanetsDesignations(false);
+Exoplanets.setFlagShowExoplanets(true);
+ConstellationMgr.setFlagIsolateSelected(false);
+ConstellationMgr.setFlagLines(true);
+core.wait(6);
+
+StelMovementMgr.moveViewport(-50 * PANEL, 0, 1);
+core.wait(1);
+ScreenImageMgr.createScreenImage("panel", "paintings/black.png",
+	(1 - PANEL) * core.getScreenWidth(), 0, 1.0, true, 1.0, 1);
+
+for (var p = 0; p < names.length; p++)
+{
+	var name = names[p];
+	var planet = planets[name];
+	StelMovementMgr.setFlagTracking(false);
+	core.selectObjectByName(planet["star"], true);
+	var info = core.getObjectInfo(planet["star"]);
+	core.moveToSelectedObject(3);
+	core.wait(3.2);
+	StelMovementMgr.setFlagTracking(true);
+	StelMovementMgr.zoomTo(star_fov, 4);
+	core.wait(2);
+	show_labels(name, info);
+	if (planet["picture"])
+	{
+		show_picture(planet["picture"]);
+	}
+	if (sounds[name])
+	{
+		core.playSound(name);
+	}
+	core.wait(planet["delay"] || default_delay);
+
+	hide_labels();
+	if (planet["picture"])
+	{
+		hide_picture();
+	}
+	StelMovementMgr.zoomTo(wide_fov, 3);
+	core.wait(3);
+}
+
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+ScreenImageMgr.deleteAllImages();
+ConstellationMgr.setFlagLines(false);
+ConstellationMgr.setFlagIsolateSelected(true);
+Exoplanets.setFlagShowExoplanets(had_exoplanets);
+Exoplanets.setFlagShowExoplanetsDesignations(had_names);
+if (had_meteors)
+{
+	MeteorShowers.setEnableMarker(true);
+}
+StelMovementMgr.moveViewport(0, 0, 2);
+core.setMountMode("azimuthal");
+core.setTimeRate(1);
+StelMovementMgr.zoomTo(end_fov, 4);
