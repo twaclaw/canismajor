@@ -83,7 +83,8 @@ def create_qr_page(
     output_file: str = "output.svg",
 ):
     """
-    Spaces the QR codes uniformly in the upper half of an A4 page in portrait orientation.
+    Spaces the QR codes uniformly in the upper half of an A4 page in portrait orientation,
+    with a line below them to cut the page.
     codes has the text to encode and the label below the code; the sizes are in mm.
     """
     width, height = 210, 297
@@ -91,8 +92,9 @@ def create_qr_page(
     label_height = 4.2
     rows = -(-len(codes) // cols)
     column = (width - 2 * margin) / cols
-    row = (height / 2 - margin) / rows
-    if column < qr_size or row < qr_size + label_height:
+    row = qr_size + label_height + margin
+    cut = margin + rows * row
+    if column < qr_size or cut > height / 2:
         raise ValueError(f"{len(codes)} codes of {qr_size} mm don't fit in half a page")
 
     content = [
@@ -107,7 +109,7 @@ def create_qr_page(
         qr.make(fit=True)
         in_row = min(cols, len(codes) - i // cols * cols)  # the last row is centered
         center = width / 2 + (i % cols - (in_row - 1) / 2) * column
-        top = margin / 2 + (i // cols + 0.5) * row - (qr_size + label_height) / 2
+        top = margin + (i // cols) * row
         path = "".join(
             f"M{x},{y}h1v1h-1z"
             for y, line in enumerate(qr.get_matrix())
@@ -120,6 +122,9 @@ def create_qr_page(
         content.append(
             f'<text x="{center:.3f}" y="{top + qr_size + label_height:.3f}" font-family="Helvetica, Arial, sans-serif" font-size="2.8" text-anchor="middle">{escape(label)}</text>'
         )
+    content.append(
+        f'<line x1="0" y1="{cut:.3f}" x2="{width}" y2="{cut:.3f}" stroke="black" stroke-width="0.2"/>'
+    )
     content.append("</svg>")
     with open(output_file, "w") as f:
         f.write("\n".join(content))
