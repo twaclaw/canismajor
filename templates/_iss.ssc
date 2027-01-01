@@ -199,6 +199,8 @@ function show_model()
 	fade_black(0, 1, 0.8);
 	leave_model();
 	core.selectObjectByName(satellite, true);
+	core.moveToSelectedObject(0); // the tracking alone would still be turning after the fade
+	wait(0.1);
 	StelMovementMgr.setFlagTracking(true);
 	core.setTimeRate(1);
 	wait(0.5);

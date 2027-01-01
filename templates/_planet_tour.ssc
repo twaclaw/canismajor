@@ -140,6 +140,16 @@ function track(name)
 	StelMovementMgr.setFlagTracking(true);
 }
 
+// The same, but without showing the way: the tracking alone turns the view for more than one
+// second, and it would still be turning when the black image goes away
+function jump_to(name)
+{
+	core.selectObjectByName(name, false);
+	core.moveToSelectedObject(0);
+	wait(0.1);
+	StelMovementMgr.setFlagTracking(true);
+}
+
 // Sets the time when the target has a good light: mostly lit, but with some shadow, and
 // not in the shadow of the planet (which happens close to 180 degrees from the Sun).
 function find_good_light(target, period)
@@ -175,7 +185,7 @@ function close_up(index, from, period, duration)
 	core.setObserverLocation(0, 90, 0, 0, "", from);
 	wait(0.2);
 	find_good_light(target, period);
-	track(target);
+	jump_to(target);
 	var info = core.getObjectInfo(target);
 	StelMovementMgr.zoomTo(Math.min(60, info["size-dd"] * 12), 0);
 	wait(0.3);
@@ -245,7 +255,7 @@ else
 	black(true);
 	core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
 	core.setDate("now");
-	track(planet);
+	jump_to(planet);
 	wait(0.5);
 	black(false);
 }
