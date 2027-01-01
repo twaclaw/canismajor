@@ -3,7 +3,7 @@
 // 1. The planet in the sky of the Earth, then a zoom until its disc fills the view
 //    A text says how long a day and a year last there
 // 2. The planet with its moons moving around it
-// 3. A visit to every moon, with its name
+// 3. A visit to every moon, with its name on the screen
 //
 // The first object in the list is the planet, the others are its moons. Stellarium does
 // not zoom in to less than 5 arc seconds, and from the Earth most moons are smaller than
@@ -79,6 +79,28 @@ function show_day_year(name)
 	{
 		labels.push(LabelMgr.labelScreen(lines[k], 30, bottom - 38 * (lines.length - 1 - k), true, size, "#ffffff"));
 	}
+}
+
+// The labels appear and disappear slowly. hide_text() deletes them
+function fade_text(flag)
+{
+	for (var i = 0; i < labels.length; i++)
+	{
+		LabelMgr.setLabelShow(labels[i], flag);
+	}
+}
+
+// Name in the language of Stellarium: the ones in the list are in lower case
+function display_name(name)
+{
+	return core.getObjectInfo(name)["localized-name"];
+}
+
+// Name of the moon in the close up, in the same place as the text of the planet
+function show_name(name)
+{
+	labels.push(LabelMgr.labelScreen(display_name(name), 30, core.getScreenHeight() - 56, false, 32, "#ffffff"));
+	fade_text(true);
 }
 
 // Angular diameter of the disc. Stellarium includes the rings, but the ones of Uranus and
@@ -194,8 +216,20 @@ function close_up(index, from, period, duration)
 	StelMovementMgr.zoomTo(info["size-dd"] * FILL, 4);
 	black(false);
 	say(index);
+	if (index > 0)
+	{
+		show_name(target);
+	}
 	wait(4 - FADE + duration);
+	if (index > 0)
+	{
+		fade_text(false);
+	}
 	leave(core.getObjectInfo(target));
+	if (index > 0)
+	{
+		hide_text();
+	}
 	core.setTimeRate(0);
 }
 

@@ -1,34 +1,80 @@
-include("common_objects.inc");
+// The Earth turning, seen from the Sun.
+//
+// 1. The view starts in the sky of the Sun, with the Earth already in the center
+// 2. One continuous zoom until the disc of the Earth fills the view
+// 3. The Earth keeps turning until the script is stopped
+//
+// Time runs at a constant rate (no jumps of the date), so the rotation is continuous.
+
 include("_COMMON_SCRIPT");
 
-
-var time_step = _TIME_STEP;
-var time_step_delay = _DELAY;
+var approach_time = _APPROACH_TIME;
+var turn_time = _TURN_TIME;
 var atmosphere = _ATMOSPHERE;
 var initial_fov = _INITIAL_FOV;
 
+var FILL = 2.5; // final field of view, in diameters of the Earth
+var FADE = 0.8; // seconds, to black and back
+var MIN_ALPHA = 0.004; // Stellarium never draws an image that starts with 0
 
-LandscapeMgr.setFlagAtmosphere(atmosphere);
-
-core.setDate("now");
-//StelMovementMgr.zoomTo(initial_fov, 1);
-
-
-SolarSystem.setFlagLabels(true);
-SolarSystem.setFlagOrbits(false);
-StarMgr.setFlagLabels(false);
-
-core.setObserverLocation(0, 0, 0, 1, "", "Sun");
-wait(3);
-
-core.setMountMode("equatorial");
-core.selectObjectByName("Earth", false);
-StelMovementMgr.autoZoomIn(6);
-
-while(1)
+// Calls step(progress), from 0 to 1, during some seconds. It looks at the clock because the
+// waits take longer than requested if Stellarium is busy
+function animate(seconds, step)
 {
-	core.setDate(time_step);
-	wait(time_step_delay);
+	var start = new Date().getTime();
+	var progress = 0;
+	while (progress < 1)
+	{
+		progress = Math.min(1, (new Date().getTime() - start) / (1000 * seconds));
+		step(progress);
+		wait(0.01);
+	}
 }
 
+// Black image over the whole screen: hides the jump to the Sun
+function black(flag)
+{
+	animate(FADE, function(t)
+	{
+		ScreenImageMgr.setImageAlpha("black", Math.max(MIN_ALPHA, flag ? t : 1 - t));
+	});
+}
 
+ScreenImageMgr.createScreenImage("black", "paintings/black.png", 0, 0, 1.0, true, MIN_ALPHA, 0);
+black(true);
+
+LandscapeMgr.setFlagAtmosphere(atmosphere);
+core.setMountMode("equatorial");
+core.setObserverLocation(0, 90, 0, 0, "", "Sun");
+wait(0.2);
+core.selectObjectByName("Earth", false);
+core.moveToSelectedObject(0);
+wait(0.1);
+StelMovementMgr.setFlagTracking(true);
+StelMovementMgr.zoomTo(initial_fov, 0);
+core.setTimeRate(86400 / turn_time);
+wait(0.5);
+var info = core.getObjectInfo("Earth");
+var final_fov = info["size-dd"] * FILL;
+black(false);
+
+// The field of view shrinks by the same factor every moment, with a soft start and end. With
+// zoomTo() alone the Earth would be a point until the last instant
+animate(approach_time, function(t)
+{
+	var eased = t * t * t * (t * (6 * t - 15) + 10);
+	StelMovementMgr.zoomTo(initial_fov * Math.pow(final_fov / initial_fov, eased), 0);
+});
+
+// Only the name of the Earth: the labels of the solar system would also show the ones of the
+// bodies around it, such as the 3D model of the space station. The Earth stays in the center,
+// so the label has a fixed place to the right of the disc
+var radius = core.getScreenHeight() / FILL / 2;
+var label = LabelMgr.labelScreen(info["localized-name"], core.getScreenWidth() / 2 + radius + 16,
+	core.getScreenHeight() / 2, false, 18, "#aaaaff");
+LabelMgr.setLabelShow(label, true);
+
+while (true)
+{
+	wait(60);
+}

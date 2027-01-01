@@ -73,9 +73,9 @@ scripts:
   earth3:
     script_name: _earth_orbit.ssc
     args:
-      _TIME_STEP: '"+1 hour"'
-      _DELAY: 0.5
-      _INITIAL_FOV: 288
+      _APPROACH_TIME: 14 # seconds, from the sky to the close up
+      _TURN_TIME: 20 # seconds for one rotation of the Earth
+      _INITIAL_FOV: 60
       _ATMOSPHERE: false
 
   solar:
