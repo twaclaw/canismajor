@@ -64,12 +64,12 @@ LandscapeMgr.setFlagAtmosphere(atmosphere);
 core.setTimeRate(0);
 core.setObserverLocation(longitude, latitude, 0, 0, "", "Earth");
 core.setDate(date_start, "utc");
-core.wait(1);
+wait(1);
 
 core.selectObjectByName("Sun", false);
 StelMovementMgr.setFlagTracking(true);
 StelMovementMgr.zoomTo(sun_fov, 4);
-core.wait(5);
+wait(5);
 
 core.setTimeRate(rate_fast);
 
@@ -94,13 +94,13 @@ while (state < 4 && iter < MAX_ITER)
 		if (g.r_moon > g.r_sun)
 		{
 			// Totality: freeze time and look around the dark sky
-			core.wait(4);
+			wait(4);
 			core.setTimeRate(0);
 			StelMovementMgr.zoomTo(sky_fov, 5);
-			core.wait(5);
-			core.wait(pause);
+			wait(5);
+			wait(pause);
 			StelMovementMgr.zoomTo(sun_fov, 4);
-			core.wait(4);
+			wait(4);
 			core.setTimeRate(rate_slow);
 		}
 	}
@@ -123,12 +123,12 @@ while (state < 4 && iter < MAX_ITER)
 		core.setTimeRate(g.sep < central + SLOW_ZONE ? rate_slow : rate_fast);
 	}
 
-	core.wait(0.1);
+	wait(0.1);
 	iter++;
 }
 
 core.setTimeRate(0);
-core.wait(3);
+wait(3);
 
 core.setTimeRate(1);
 StelMovementMgr.setFlagTracking(false);

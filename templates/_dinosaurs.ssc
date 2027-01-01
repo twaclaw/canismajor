@@ -1,0 +1,338 @@
+// The asteroid that killed the dinosaurs, 66 million years ago.
+//
+// Nobody knows its orbit. This one is invented: it starts in the outer asteroid belt and
+// arrives as the studies of the crater say, from the northeast and 60 degrees high.
+// The shape of the asteroid is the one of Bennu, which is also dark and rich in carbon.
+// The Earth is a reconstruction of its continents at that time.
+//
+// The bodies have to be installed (scripts/install_dinosaurs_model.py). There are several
+// copies of the old Earth, one for every moment after the impact, each one with a camera at
+// the same place: the script jumps from one to the next.
+//
+// 1. The orbits of the asteroid and the Earth from above
+// 2. Flying behind the asteroid, the Earth gets closer
+// 3. The impact and the dust around the planet
+// 4. The crater today
+
+include("_COMMON_SCRIPT");
+
+var impact_date = _IMPACT_DATE; // UTC, it has to match the orbits in models/dinosaurs
+var orbit_days = _ORBIT_DAYS;
+var orbit_time = _ORBIT_TIME;
+var orbit_fov = _ORBIT_FOV;
+var chase_hours = _CHASE_HOURS;
+var chase_time = _CHASE_TIME;
+var chase_fov = _CHASE_FOV;
+var fall_minutes = _FALL_MINUTES;
+var fall_time = _FALL_TIME;
+var earth_fov = _EARTH_FOV;
+var frame_time = _FRAME_TIME;
+var pause = _PAUSE;
+var end_fov = _END_FOV;
+var texts = _TEXTS[_LANGUAGE]; // every text has a title and, optionally, a second line
+
+var DEG = Math.PI / 180.0;
+var ASTEROID = "Dinosaur Asteroid";
+var FRAMES = 8; // copies of the Earth after the impact
+var CHASE_VIEW = [226.1534, -43.4527]; // right ascension and declination
+var CRATER_VIEW = [176.7609, 4.4913]; // 5 degrees below the crater: the text covers less of the Earth
+var CRATER_HEIGHT = 5;
+var IMAGE_HEIGHTS = [300, 400, 500, 600, 700, 800, 900, 1000];
+var YUCATAN_ASPECT = 1.5738;
+var GRAVITY_ASPECT = 1.1622;
+var FIREBALL_SIZE = 1400;
+var MIN_ALPHA = 0.004; // Stellarium never draws an image that starts with 0
+
+var labels = [];
+
+function hide_text()
+{
+	for (var i = 0; i < labels.length; i++)
+	{
+		LabelMgr.deleteLabel(labels[i]);
+	}
+	labels = [];
+}
+
+// Smaller if the text does not fit in the window
+function font_size(text, size)
+{
+	return Math.min(size, Math.floor((core.getScreenWidth() - 60) / (0.62 * text.length)));
+}
+
+// One or two lines at the bottom of the screen
+function show_text(name)
+{
+	hide_text();
+	var first = texts[name]["title"];
+	var second = texts[name]["detail"];
+	var h = core.getScreenHeight();
+	labels.push(LabelMgr.labelScreen(first, 30, h - 84, true, font_size(first, 24), "#ffffff"));
+	if (second)
+	{
+		labels.push(LabelMgr.labelScreen(second, 30, h - 46, true, font_size(second, 17), "#cccccc"));
+	}
+}
+
+// Everything off: hides the jumps from one place to another
+function black(flag)
+{
+	StarMgr.setFlagStars(!flag);
+	SolarSystem.setFlagPlanets(!flag);
+	MilkyWay.setFlagShow(!flag);
+}
+
+function look_from(camera, view, fov)
+{
+	core.setObserverLocation(0, 0, 0, 0, "", camera);
+	core.setMountMode("equatorial");
+	core.moveToRaDecJ2000(view[0], view[1], 0);
+	StelMovementMgr.zoomTo(fov, 0);
+}
+
+// Calls step(progress), from 0 to 1, during some seconds. It looks at the clock because the
+// waits take longer than requested if Stellarium is busy
+function animate(seconds, step)
+{
+	var start = new Date().getTime();
+	var progress = 0;
+	while (progress < 1)
+	{
+		progress = Math.min(1, (new Date().getTime() - start) / (1000 * seconds));
+		step(progress);
+		wait(0.03);
+	}
+}
+
+function fade(image, from, to, seconds)
+{
+	animate(seconds, function(t)
+	{
+		ScreenImageMgr.setImageAlpha(image, Math.max(MIN_ALPHA, from + (to - from) * t));
+	});
+}
+
+// Size of the fireball, relative to the height of the screen. Its center is on the crater
+function place_fireball(size)
+{
+	var w = core.getScreenWidth();
+	var h = core.getScreenHeight();
+	var offset = Math.tan(CRATER_HEIGHT / 2 * DEG) / Math.tan(earth_fov / 4 * DEG) * h / 2;
+	ScreenImageMgr.setImageScale("fireball", size * h / FIREBALL_SIZE, size * h / FIREBALL_SIZE);
+	ScreenImageMgr.setImageXY("fireball", (w - size * h) / 2, (h - size * h) / 2 - offset);
+}
+
+function cover(id, name)
+{
+	ScreenImageMgr.createScreenImage(id, name, 0, 0, 1.0, true, MIN_ALPHA, 0);
+}
+
+// An image in the center of the screen, as big as possible
+function center_image(id, name, aspect)
+{
+	var limit = Math.min(0.78 * core.getScreenHeight(), 0.96 * core.getScreenWidth() / aspect);
+	var height = IMAGE_HEIGHTS[0];
+	for (var i = 0; i < IMAGE_HEIGHTS.length; i++)
+	{
+		if (IMAGE_HEIGHTS[i] <= limit)
+		{
+			height = IMAGE_HEIGHTS[i];
+		}
+	}
+	ScreenImageMgr.createScreenImage(id, "dinosaurs/" + name + "_" + height + ".jpg",
+		(core.getScreenWidth() - height * aspect) / 2,
+		(0.88 * core.getScreenHeight() - height) / 2, 1.0, false, 1.0, 1.5);
+	ScreenImageMgr.showImage(id, true);
+}
+
+function show_asteroid()
+{
+	// 1. The orbits
+	black(true);
+	core.setDate(impact_date, "utc");
+	var impact = core.getJDay();
+	core.setJDay(impact - orbit_days);
+	core.setObserverLocation(0, 0, 0, 0, "", "Solar System Observer");
+	core.setMountMode("equatorial");
+	core.selectObjectByName("Sun", false);
+	core.moveToSelectedObject(0);
+	wait(0.2);
+	StelMovementMgr.setFlagTracking(false);
+	StelMovementMgr.zoomTo(orbit_fov, 0);
+	StelMovementMgr.moveViewport(0, 15, 0);
+	// Only the orbits of the planets and the one of the selected object
+	SolarSystem.setFlagIsolatedOrbits(true);
+	SolarSystem.setFlagPlanetsOrbits(true);
+	SolarSystem.setFlagPlanetsOrbitsOnly(false);
+	SolarSystem.setFlagOrbits(true);
+	core.selectObjectByName(ASTEROID, false);
+	StelSkyDrawer.setAbsoluteStarScale(0.3 * star_scale);
+	wait(1);
+	black(false);
+	labels = [];
+	show_text("orbit");
+	var names = [
+		LabelMgr.labelObject(texts["asteroid"], ASTEROID, true, 17, "#ffb060", "E", 12),
+		LabelMgr.labelObject(texts["earth"], "Earth", true, 17, "#80c0ff", "E", 12)
+	];
+	wait(3);
+	core.setTimeRate(orbit_days * 86400 / orbit_time);
+	wait(orbit_time);
+	core.setTimeRate(0);
+	core.setJDay(impact);
+	wait(1);
+	cover("black", "paintings/black.png");
+	fade("black", 0, 1, 0.8);
+	black(true);
+	SolarSystem.setFlagOrbits(false);
+	for (var i = 0; i < names.length; i++)
+	{
+		LabelMgr.deleteLabel(names[i]);
+	}
+	hide_text();
+	core.selectObjectByName("", false);
+	StelMovementMgr.moveViewport(0, 0, 0);
+	StelSkyDrawer.setAbsoluteStarScale(0.6 * star_scale);
+
+	// 2. Behind the asteroid
+	core.setJDay(impact - chase_hours / 24);
+	look_from("Dino Chase Camera", CHASE_VIEW, chase_fov);
+	wait(0.5);
+	black(false);
+	wait(0.5);
+	fade("black", 1, 0, 0.8);
+	show_text("size");
+	var last = fall_minutes / 1440;
+	core.setTimeRate((chase_hours / 24 - last) * 86400 / chase_time);
+	wait(chase_time / 2);
+	show_text("speed");
+	wait(chase_time / 2);
+
+	// 3. The impact, seen from above
+	core.setTimeRate(120);
+	fade("black", 0, 1, 0.5);
+	core.setTimeRate(0);
+	black(true);
+	hide_text();
+	core.setJDay(impact - last);
+	look_from("Dino Camera 0", CRATER_VIEW, earth_fov);
+	cover("fireball", "dinosaurs/fireball.png");
+	cover("white", "dinosaurs/white.png");
+	place_fireball(1.2);
+	wait(0.5);
+	black(false);
+	wait(0.5);
+	fade("black", 1, 0, 0.5);
+	core.setTimeRate(last * 86400 / fall_time);
+	wait(fall_time);
+	core.setTimeRate(0);
+	core.setJDay(impact);
+	fade("fireball", 0, 1, 0.5);
+	fade("white", 0, 1, 0.5);
+
+	// Every copy of the Earth is drawn once behind the white image, to load its map
+	for (var n = FRAMES; n > 0; n--)
+	{
+		look_from("Dino Camera " + n, CRATER_VIEW, earth_fov);
+		wait(0.25);
+	}
+	look_from("Dino Camera 1", CRATER_VIEW, earth_fov);
+	fade("white", 1, 0, 1.2);
+	show_text("impact");
+	fade("fireball", 1, 0.35, frame_time);
+	for (var k = 2; k <= FRAMES; k++)
+	{
+		look_from("Dino Camera " + k, CRATER_VIEW, earth_fov);
+		if (k < 5)
+		{
+			fade("fireball", 0.35 * (5 - k) / 3, 0.35 * (4 - k) / 3, frame_time);
+		}
+		else
+		{
+			wait(frame_time);
+		}
+	}
+	show_text("dust");
+	wait(pause);
+
+	// 4. The crater today
+	black(true);
+	ScreenImageMgr.deleteAllImages();
+	hide_text();
+	wait(1);
+	center_image("yucatan", "yucatan", YUCATAN_ASPECT);
+	show_text("crater");
+	wait(pause + 1.5);
+	ScreenImageMgr.showImage("yucatan", false);
+	wait(1.5);
+	center_image("gravity", "gravity", GRAVITY_ASPECT);
+	show_text("gravity");
+	wait(pause + 1.5);
+	ScreenImageMgr.showImage("gravity", false);
+	wait(1.5);
+	show_text("birds");
+	wait(pause);
+	hide_text();
+}
+
+var home = core.getObserverLocationInfo();
+var had_meteors = false;
+if (core.isModuleLoaded("MeteorShowers"))
+{
+	had_meteors = MeteorShowers.getEnableMarker(); // the markers have labels
+	MeteorShowers.setEnableMarker(false);
+}
+var had_hints = false;
+if (core.isModuleLoaded("Satellites"))
+{
+	had_hints = Satellites.getFlagHintsVisible();
+	Satellites.setFlagHintsVisible(false);
+}
+var had_models = SolarSystem.getFlagUseObjModels();
+var star_scale = StelSkyDrawer.getAbsoluteStarScale();
+var had_isolated = SolarSystem.getFlagIsolatedOrbits();
+var had_planets = SolarSystem.getFlagPlanetsOrbits();
+var had_planets_only = SolarSystem.getFlagPlanetsOrbitsOnly();
+
+core.setTimeRate(0);
+LandscapeMgr.setFlagAtmosphere(false);
+
+if (typeof core.getObjectInfo(ASTEROID)["distance-km"] === "undefined")
+{
+	core.output("The asteroid is not installed, see scripts/install_dinosaurs_model.py");
+}
+else
+{
+	SolarSystem.setFlagUseObjModels(true);
+	SolarSystem.setFlagLightTravelTime(false);
+	show_asteroid();
+}
+
+// Back home
+black(true);
+ScreenImageMgr.deleteAllImages();
+SolarSystem.setFlagOrbits(false);
+SolarSystem.setFlagIsolatedOrbits(had_isolated);
+SolarSystem.setFlagPlanetsOrbits(had_planets);
+SolarSystem.setFlagPlanetsOrbitsOnly(had_planets_only);
+StelSkyDrawer.setAbsoluteStarScale(star_scale);
+SolarSystem.setFlagLightTravelTime(true);
+SolarSystem.setFlagUseObjModels(had_models);
+StelMovementMgr.setFlagTracking(false);
+core.selectObjectByName("", false);
+core.setMountMode("azimuthal");
+core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
+core.setDate("now");
+core.setTimeRate(1);
+if (had_hints)
+{
+	Satellites.setFlagHintsVisible(true);
+}
+if (had_meteors)
+{
+	MeteorShowers.setEnableMarker(true);
+}
+core.moveToAltAzi(60, 180, 0);
+StelMovementMgr.zoomTo(end_fov, 0);
+wait(1);
+black(false);

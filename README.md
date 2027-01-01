@@ -110,6 +110,25 @@ uv run scripts/install_iss_model.py
 
 Use `--user-dir` if your Stellarium user folder is not in the default place and `--uninstall` to remove the model. Without it, the script skips the close up.
 
+This also installs a detailed [map of the Earth](./models/earth/earth-clouds.jpg), because the one in Stellarium looks blurry behind the station. It combines the day and cloud maps by [Solar System Scope](https://www.solarsystemscope.com/textures/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), based on NASA images.
+
+### The asteroid that killed the dinosaurs
+
+The `dinosaurs` script shows the asteroid that hit the Earth 66 million years ago. Its bodies (the asteroid, the old Earth and the cameras) have to be installed once in the Stellarium user folder, with Stellarium closed:
+
+```bash
+uv run scripts/install_dinosaurs_model.py
+```
+
+It has the same options as the previous one. The texts are in [conf.yaml](conf.yaml), in Spanish and English: choose one with `_LANGUAGE`, or add another language.
+
+What is known and what is invented:
+
+- The orbit is invented, nobody knows the real one. The asteroid arrives from the northeast, 60 degrees high, as studies of the crater propose.
+- The asteroid is drawn about 50 times bigger than it was. Its shape is the one of Bennu, which is also dark and rich in carbon. Credit: [NASA's Scientific Visualization Studio](https://svs.gsfc.nasa.gov/5069).
+- The continents come from the elevation maps by [Scotese and Wright (2018)](https://zenodo.org/records/5460860) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The colors are an estimate. The clouds are modern, by [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC BY 4.0).
+- Images of the crater: [PIA03379](https://photojournal.jpl.nasa.gov/catalog/PIA03379) (NASA/JPL) and the gravity map (NASA, V. L. Sharpton).
+
 ### How names are passed to the application
 
 The names can be passed to the application in one of the following ways:

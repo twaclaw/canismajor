@@ -39,7 +39,7 @@ core.setMountMode("equatorial");
 for(i=0; i<constellations.length; i++)
 {
 	core.selectObjectByName(constellations[i]);
-	core.wait(delay_between_constellations);
+	wait(delay_between_constellations);
 }
 
 
@@ -47,5 +47,5 @@ while(1)
 {
 	core.selectObjectByName("Earth", true);
 	core.setDate(time_step);
-	core.wait(time_step_delay);
+	wait(time_step_delay);
 }

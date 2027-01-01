@@ -1,5 +1,6 @@
 """
-Installs the 3D model of the International Space Station in the Stellarium user folder.
+Installs the 3D model of the International Space Station in the Stellarium user folder,
+and a detailed map of the Earth, which is seen behind it.
 Stellarium must be closed. Running it again updates the installed version.
 
 Usage: uv run scripts/install_iss_model.py [--user-dir DIR] [--uninstall]
@@ -13,6 +14,9 @@ from pathlib import Path
 
 SOURCE = Path(__file__).parent.parent / "models" / "iss"
 MODEL_FILES = ["iss.obj.gz", "iss.mtl", "iss.jpg"]
+# The name is the one that Stellarium looks for, the format doesn't have to match it
+EARTH_MAP = SOURCE.parent / "earth" / "earth-clouds.jpg"
+EARTH_TEXTURE = "earth-clouds.png"
 USER_DIRS = [
     Path.home() / "Library/Application Support/Stellarium",
     Path.home() / ".stellarium",
@@ -46,15 +50,19 @@ def main():
 
     text = remove_sections(ini.read_text(encoding="utf-8"))
     models = user_dir / "models"
+    texture = user_dir / "textures" / EARTH_TEXTURE
     if args.uninstall:
         for name in MODEL_FILES:
             (models / name).unlink(missing_ok=True)
+        texture.unlink(missing_ok=True)
     else:
         sections = (SOURCE / "ssystem.ini").read_text(encoding="utf-8")
         text += "\n" + sections[sections.index("[iss_model]") :]
         models.mkdir(exist_ok=True)
         for name in MODEL_FILES:
             shutil.copy2(SOURCE / name, models / name)
+        texture.parent.mkdir(exist_ok=True)
+        shutil.copy2(EARTH_MAP, texture)
     ini.write_text(text, encoding="utf-8")
     print(f"{'Removed from' if args.uninstall else 'Installed in'} {user_dir}")
 

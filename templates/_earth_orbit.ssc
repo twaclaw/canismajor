@@ -19,7 +19,7 @@ SolarSystem.setFlagOrbits(false);
 StarMgr.setFlagLabels(false);
 
 core.setObserverLocation(0, 0, 0, 1, "", "Sun");
-core.wait(3);
+wait(3);
 
 core.setMountMode("equatorial");
 core.selectObjectByName("Earth", false);
@@ -28,7 +28,7 @@ StelMovementMgr.autoZoomIn(6);
 while(1)
 {
 	core.setDate(time_step);
-	core.wait(time_step_delay);
+	wait(time_step_delay);
 }
 
 

@@ -1,13 +1,15 @@
 // The bright "stars" that the magi could have seen: the conjunctions of planets proposed
 // as the star of Bethlehem. Nobody knows if any of them was the star.
 //
-// The horizons are the real ones of Jerusalem (7 BC) and Bethlehem (the other two).
+// The horizon is the real one of Bethlehem.
+// The script follows the star through the sky of three nights, the first one without any text.
+// The last zoom shows that the star is two planets.
 //
-// 1. 7 BC: Jupiter and Saturn meet three times in Pisces (May, September, December).
-//    At the last meeting they are in the south after sunset: the direction of Bethlehem from Jerusalem.
-// 2. August 12, 3 BC: Venus and Jupiter close together at dawn, in Leo
-// 3. June 17, 2 BC: Venus and Jupiter almost touch each other after sunset, in Leo.
+// 1. June 17, 2 BC: Venus and Jupiter almost touch each other after sunset, in Leo.
 //    To the eye they were a single star. (Later than the usual date of Herod's death, 4 BC)
+// 2. December, 7 BC: the last of three meetings of Jupiter and Saturn in Pisces that year
+// 3. August 12, 3 BC: Venus and Jupiter rise close together before dawn, in Leo
+// 4. June 17, 2 BC again: the zoom
 //
 // The comet of 5 BC in the Chinese records is not shown: its orbit is not known.
 // Years are astronomical: -6 is 7 BC. Dates are in the Julian calendar.
@@ -15,14 +17,11 @@
 include("_COMMON_SCRIPT");
 
 var place;
-var jerusalem = _JERUSALEM;
 var bethlehem = _BETHLEHEM;
 var wide_fov = _WIDE_FOV;
 var pause = _PAUSE;
+var opening = _OPENING;
 var end_fov = _END_FOV;
-var date_dance = _DANCE_DATE;
-var dance_days = _DANCE_DAYS;
-var dance_time = _DANCE_TIME;
 var date_saturn = _SATURN_DATE;
 var date_dawn = _DAWN_DATE;
 var date_dusk = _DUSK_DATE;
@@ -39,7 +38,8 @@ if (core.isModuleLoaded("MeteorShowers"))
 var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
 	"September", "October", "November", "December"];
 var labels = [];
-var labels_height = 0;
+var shown_date = "";
+var names = [];
 
 // Date and local solar time (Julian calendar before 1582, as Stellarium)
 function date_text(with_time)
@@ -80,29 +80,66 @@ function hide_labels()
 }
 
 // Place and date, at the bottom of the screen
-function show_labels(with_time)
+function show_labels()
 {
 	hide_labels();
-	labels_height = core.getScreenHeight();
-	labels.push(LabelMgr.labelScreen(place[4], 24, labels_height - 56, true, 15, "#dddddd"));
-	labels.push(LabelMgr.labelScreen(date_text(with_time), 24, labels_height - 34, true, 13, "#bbbbbb"));
+	var height = core.getScreenHeight();
+	labels.push(LabelMgr.labelScreen(place[4], 24, height - 56, true, 15, "#dddddd"));
+	labels.push(LabelMgr.labelScreen(date_text(true), 24, height - 34, true, 13, "#bbbbbb"));
 }
 
-// Names of the stars and planets
-function show_names(flag)
+function update_date()
 {
-	StarMgr.setFlagLabels(flag);
-	SolarSystem.setFlagLabels(flag);
+	var text = date_text(true);
+	if (text != shown_date)
+	{
+		LabelMgr.setLabelText(labels[1], text);
+		shown_date = text;
+	}
 }
 
-// Everything off: hides the jumps from one date to another
-function black(flag)
+// Names of the two planets. The labels of Stellarium would also show moons and asteroids.
+function show_names(first, second)
 {
-	StarMgr.setFlagStars(!flag);
-	SolarSystem.setFlagPlanets(!flag);
-	MilkyWay.setFlagShow(!flag);
-	LandscapeMgr.setFlagLandscape(!flag);
-	LandscapeMgr.setFlagAtmosphere(!flag);
+	var gap = new Array(12).join("\u00a0"); // keeps the names out of the discs
+	names.push(LabelMgr.labelObject(gap + first, first, true, 14, "#aaaaff", "E", 0));
+	names.push(LabelMgr.labelObject(gap + second, second, true, 14, "#aaaaff", "E", 0));
+}
+
+function hide_names()
+{
+	for (var i = 0; i < names.length; i++)
+	{
+		LabelMgr.deleteLabel(names[i]);
+	}
+	names = [];
+}
+
+// The fades of Stellarium let the stars shine through the ground, so a black image covers
+// everything, texts included. The view changes only behind it.
+var FADE = 1.2;
+ScreenImageMgr.createScreenImage("curtain", "paintings/black.png", 0, 0, 1.0, false, 1.0, FADE);
+
+function fade_out()
+{
+	ScreenImageMgr.showImage("curtain", true);
+	wait(FADE + 0.2);
+	hide_labels();
+	hide_names();
+}
+
+function fade_in()
+{
+	ScreenImageMgr.showImage("curtain", false);
+}
+
+function show_sky(ground)
+{
+	StarMgr.setFlagStars(true);
+	SolarSystem.setFlagPlanets(true);
+	MilkyWay.setFlagShow(true);
+	LandscapeMgr.setFlagLandscape(ground);
+	LandscapeMgr.setFlagAtmosphere(ground);
 }
 
 // longitude, latitude, altitude, landscape with the real horizon, name
@@ -113,151 +150,145 @@ function go_to(new_place)
 	core.setObserverLocation(place[0], place[1], place[2], 0, "", "Earth");
 }
 
-// View of the horizon at a given date (UTC)
-function scene(date, alt, az, fov)
+// Starts and ends without any speed or acceleration
+function ease(u)
 {
-	black(true);
-	StelMovementMgr.setFlagTracking(false);
-	core.selectObjectByName("", false);
-	hide_labels();
-	show_names(false);
+	u = Math.max(0, Math.min(1, u));
+	return u * u * u * (u * (6 * u - 15) + 10);
+}
+
+function position(name)
+{
+	var info = core.getObjectInfo(name);
+	return [info["altitude"], info["azimuth"]];
+}
+
+// The camera is moved here step by step: the movements of Stellarium start with a jerk
+function set_camera(alt, az, fov)
+{
+	core.moveToAltAzi(alt, az, 0);
+	StelMovementMgr.zoomTo(fov, 0);
+}
+
+// Prepares a view behind the curtain. Returns the positions of the star at the start, the
+// middle and the end of the given minutes
+function prepare(name, date, minutes, alt, az)
+{
 	core.setTimeRate(0);
 	core.setMountMode("azimuthal");
 	core.setDate(date, "utc");
-	core.moveToAltAzi(alt, az, 0.1);
-	StelMovementMgr.zoomTo(fov, 0);
-	core.wait(1);
-	show_labels(true);
-	black(false);
-	core.wait(2);
-}
-
-// Approximate ecliptic longitude of the Moon, good to a couple of degrees
-function moon_longitude(jd)
-{
-	var d = jd - 2451545.0;
-	var anomaly = (134.96 + 13.064993 * d) * Math.PI / 180;
-	return 218.32 + 13.176396 * d + 6.29 * Math.sin(anomaly);
-}
-
-// Several months in some seconds, with the view fixed on the stars. The Moon would cross
-// it every 27 days like a comet, so those days are skipped.
-function dance(days, seconds)
-{
-	var center = core.getObjectInfo("Jupiter")["elong"];
-	var end = core.getJDay() + days;
-	core.setTimeRate(0.8 * days * 86400 / seconds); // a fifth of the days are skipped
-	var k = 0;
-	while (core.getJDay() < end && k < 6000)
+	wait(0.3);
+	var jd = core.getJDay();
+	var path = [];
+	for (var i = 0; i < 3; i++)
 	{
-		var jd = core.getJDay();
-		var distance = moon_longitude(jd) - center;
-		distance -= 360 * Math.round(distance / 360);
-		if (distance > -50 && distance < 36)
-		{
-			core.setJDay(jd + (38 - distance) / 13.2);
-		}
-		if (k % 5 == 0)
-		{
-			LabelMgr.setLabelText(labels[1], date_text(false));
-		}
-		core.wait(0.02);
-		k++;
+		core.setJDay(jd + minutes / 1440 * i / 2);
+		wait(0.2);
+		path.push(position(name));
 	}
-	core.setTimeRate(0);
-	LabelMgr.setLabelText(labels[1], date_text(false));
+	core.setJDay(jd);
+	set_camera(alt, az, wide_fov);
+	show_labels();
+	wait(0.5);
+	return path;
 }
 
-// Center an object and zoom in
-function look_at(name, fov, duration)
+// Position in the path, t from 0 to 1
+function along(path, t)
 {
-	core.selectObjectByName(name, false);
-	StelMovementMgr.setFlagTracking(true);
-	StelMovementMgr.zoomTo(fov, duration);
-	core.wait(duration + 0.5);
+	var a = (1 - t) * (1 - 2 * t);
+	var b = 4 * t * (1 - t);
+	var c = t * (2 * t - 1);
+	return [a * path[0][0] + b * path[1][0] + c * path[2][0],
+		a * path[0][1] + b * path[1][1] + c * path[2][1]];
 }
 
-// Back to the wide view
-function look_away(alt, az, fov, duration)
+// The star crosses the sky and the camera goes slowly after it, always at the same speed
+function follow(name, date, minutes, alt, az, seconds)
 {
-	StelMovementMgr.setFlagTracking(false);
-	core.selectObjectByName("", false);
-	core.moveToAltAzi(alt, az, duration);
-	StelMovementMgr.zoomTo(fov, duration);
-	core.wait(duration + 0.5);
-}
-
-function run_time(rate, seconds, with_time)
-{
-	core.setTimeRate(rate);
-	for (var i = 0; i < seconds * 5; i++)
+	var path = prepare(name, date, minutes, alt, az);
+	var jd = core.getJDay();
+	var start = Date.now();
+	var fading = false;
+	var u = 0;
+	fade_in();
+	while (u < 1)
 	{
-		core.wait(0.2);
-		if (core.getScreenHeight() != labels_height)
+		u = Math.min(1, (Date.now() - start) / 1000 / seconds);
+		var star = along(path, u);
+		core.setJDay(jd + minutes / 1440 * u);
+		set_camera(alt + 0.5 * (star[0] - path[0][0]), az + 0.5 * (star[1] - path[0][1]),
+			wide_fov * (1 - 0.2 * u));
+		update_date();
+		if (!fading && (1 - u) * seconds < FADE)
 		{
-			show_labels(with_time); // the size of the window has changed
+			ScreenImageMgr.showImage("curtain", true); // still moving when it gets dark
+			fading = true;
 		}
-		LabelMgr.setLabelText(labels[1], date_text(with_time));
+		wait(0.01);
 	}
-	core.setTimeRate(0);
-	LabelMgr.setLabelText(labels[1], date_text(with_time));
+	wait(0.3);
 }
 
-core.setTimeRate(0);
-go_to(jerusalem);
+// A single movement from the view of the horizon to the star, while the time runs
+function approach(name, date, minutes, alt, az, fov, seconds)
+{
+	var path = prepare(name, date, minutes, alt, az);
+	var jd = core.getJDay();
+	fade_in();
+	wait(FADE + 1.5);
+	var start = Date.now();
+	var u = 0;
+	while (u < 1)
+	{
+		u = Math.min(1, (Date.now() - start) / 1000 / seconds);
+		// The time stops and the star is in the center before the end of the zoom
+		var t = ease(u / 0.75);
+		var star = along(path, t);
+		var now = wide_fov * Math.pow(fov / wide_fov, ease(u));
+		var offset = (1 - t) * now / wide_fov;
+		core.setJDay(jd + minutes / 1440 * t);
+		set_camera(star[0] + (alt - path[0][0]) * offset, star[1] + (az - path[0][1]) * offset, now);
+		update_date();
+		wait(0.01);
+	}
+}
 
-// 1. The triple conjunction: seven months among the stars of Pisces
-black(true);
-core.setDate(date_dance, "utc");
-core.setMountMode("equatorial");
-core.selectObjectByName("Jupiter", false);
-StelMovementMgr.setFlagTracking(true);
-StelMovementMgr.zoomTo(25, 0);
-core.wait(1);
-// Fixed on the stars from here on
-StelMovementMgr.setFlagTracking(false);
+// The star goes down from the glow of the sunset to the hills, the camera follows it slowly
+function star_sets(date, seconds)
+{
+	var time_to_set = 8600; // seconds, until it is behind the hills
+	core.setTimeRate(0);
+	core.setMountMode("azimuthal");
+	core.setDate(date, "utc");
+	core.moveToAltAzi(24, 281, 0);
+	StelMovementMgr.zoomTo(wide_fov, 0);
+	wait(1);
+	fade_in();
+	core.setTimeRate(time_to_set / seconds);
+	core.moveToAltAzi(12, 289, seconds);
+	StelMovementMgr.zoomTo(wide_fov * 0.6, seconds);
+	wait(seconds - FADE);
+	fade_out();
+}
+
+fade_out();
 core.selectObjectByName("", false);
-StarMgr.setFlagStars(true);
-SolarSystem.setFlagPlanets(true);
-core.wait(3);
-show_labels(false);
-show_names(true);
-dance(dance_days, dance_time);
-core.wait(1);
-
-// The last meeting, after sunset
-scene(date_saturn, 32, 190, wide_fov);
-run_time(120, 5, true);
-show_names(true);
-run_time(120, 5, true);
-look_at("Jupiter", 12, 6);
-core.wait(pause);
-
-// 2. Venus and Jupiter at dawn
-black(true);
+StelMovementMgr.setFlagTracking(false);
+StarMgr.setFlagLabels(false);
+SolarSystem.setFlagLabels(false);
 go_to(bethlehem);
-scene(date_dawn, 25, 75, wide_fov);
-run_time(120, 7, true);
-show_names(true);
-run_time(120, 8, true);
-look_at("Venus", 2, 6);
-core.wait(pause);
+show_sky(true);
 
-// 3. Venus and Jupiter at dusk: one star for the eye, two planets in a telescope
-scene(date_dusk, 25, 277, wide_fov);
-run_time(120, 7, true);
-show_names(true);
-run_time(120, 8, true);
-look_at("Venus", 10, 5);
-core.wait(pause / 2);
-StelMovementMgr.zoomTo(0.05, 8);
-core.wait(8 + pause);
-look_away(25, 277, wide_fov, 7);
-core.wait(2);
+star_sets(date_dusk, opening);
+follow("Jupiter", date_saturn, 75, 32, 190, 11);
+follow("Venus", date_dawn, 75, 20, 75, 11);
 
-black(true);
-hide_labels();
-show_names(false);
+approach("Venus", date_dusk, 14, 25, 277, 0.06, 18);
+show_names("Venus", "Jupiter");
+wait(pause);
+fade_out();
+
 StelMovementMgr.setFlagTracking(false);
 core.selectObjectByName("", false);
 core.setMountMode("azimuthal");
@@ -270,7 +301,8 @@ if (had_meteors)
 	MeteorShowers.setEnableMarker(true);
 }
 StelMovementMgr.zoomTo(end_fov, 0);
-core.wait(0.5);
-StarMgr.setFlagStars(true);
-SolarSystem.setFlagPlanets(true);
-MilkyWay.setFlagShow(true);
+show_sky(false);
+wait(0.5);
+fade_in();
+wait(FADE + 0.2);
+ScreenImageMgr.deleteImage("curtain");

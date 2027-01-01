@@ -152,13 +152,11 @@ class NamesValidator:
         - Script type: ScriptType
         """
 
+        obj = obj.strip()
         obj_title = obj.title()
 
-        if obj in self.standalone_scripts:
-            return obj, ScriptType.STANDALONE_SCRIPT
-
-        # A script with the name of an object, e.g. "jupiter" for "Jupiter"
-        if obj_title in self.objects and obj.lower() in self.standalone_scripts:
+        # Also when it is the name of an object, e.g. "jupiter" for "Jupiter"
+        if obj.lower() in self.standalone_scripts:
             return obj.lower(), ScriptType.STANDALONE_SCRIPT
 
         if obj_title in self.objects:
@@ -239,7 +237,8 @@ class Stellarium:
         conf: dict[str, Any],
         url: str = "http://localhost",
     ):
-        self.client = httpx.AsyncClient()
+        # Stellarium does not answer while it loads a 3D model
+        self.client = httpx.AsyncClient(timeout=30)
         self.conf = conf
         port = conf["stellarium"]["port"]
         self.url = f"{url}:{port}/api"
@@ -257,7 +256,7 @@ class Stellarium:
 
         repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         self._link(os.path.join(repo, "audio"), os.path.join(scripts_path, "audio"))
-        for folder in ("paintings", "exoplanets"):
+        for folder in ("paintings", "exoplanets", "dinosaurs"):
             self._link(
                 os.path.join(repo, "img", folder), os.path.join(scripts_path, folder)
             )
@@ -364,7 +363,8 @@ class Stellarium:
 
     async def _is_script_running(self):
         status = await self._get("scripts/status")
-        return status["scriptIsRunning"]
+        # There is no status if Stellarium is too busy to answer
+        return isinstance(status, dict) and status.get("scriptIsRunning", False)
 
     async def _wait_script_completion(self):
         while await self._is_script_running():
@@ -372,6 +372,11 @@ class Stellarium:
 
     async def _stop_script(self):
         await self._post("scripts/stop")
+        # It takes a moment to stop, and a new script can't start until then
+        for _ in range(50):
+            if not await self._is_script_running():
+                return
+            await asyncio.sleep(0.1)
 
     def _get_audio_file(self, sound: str) -> list[str] | None:
         audio_files = [self.audiofiles.get(s.lower()) for s in sound]
@@ -443,6 +448,8 @@ class Stellarium:
                 except asyncio.TimeoutError:
                     await self._stop_script()
 
-            if not await self._is_script_running():
+            if await self._is_script_running():
+                logger.warning(f"'{obj}' ignored, another script is running")
+            else:
                 await self._focus(obj, typ)
             queue.task_done()

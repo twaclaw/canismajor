@@ -1,6 +1,7 @@
 // Tour of a planet and its main moons.
 //
 // 1. The planet in the sky of the Earth, then a zoom until its disc fills the view
+//    A text says how long a day and a year last there
 // 2. The planet with its moons moving around it
 // 3. A visit to every moon, with its name
 //
@@ -20,11 +21,14 @@ var system_time = _SYSTEM_TIME;
 var moon_time = _MOON_TIME;
 var final_fov = _FINAL_FOV;
 var atmosphere = _ATMOSPHERE;
+var day_year = _DAY_YEAR; // two lines of text for every planet
 
 var DEG = Math.PI / 180.0;
 var MIN_FOV = 0.0014; // degrees, limit of Stellarium
 var FILL = 2.5; // field of view of the close ups, in diameters of the object
-var SAMPLES = 24; // per orbit, to look for the best light
+var SAMPLES = 20; // per orbit, to look for the best light
+var FADE = 0.8; // seconds, to black and back
+var MIN_ALPHA = 0.004; // Stellarium never draws an image that starts with 0
 
 // Orbital periods in days
 var PERIODS = {
@@ -49,6 +53,34 @@ function say(index)
 	}
 }
 
+var labels = [];
+
+function hide_text()
+{
+	for (var i = 0; i < labels.length; i++)
+	{
+		LabelMgr.deleteLabel(labels[i]);
+	}
+	labels = [];
+}
+
+// How long a day and a year last, at the bottom of the screen
+function show_day_year(name)
+{
+	var lines = day_year[name.toLowerCase()] || [];
+	var bottom = core.getScreenHeight() - 46;
+	var size = 24;
+	for (var i = 0; i < lines.length; i++)
+	{
+		// Smaller if the text does not fit in the window
+		size = Math.min(size, Math.floor((core.getScreenWidth() - 60) / (0.62 * lines[i].length)));
+	}
+	for (var k = 0; k < lines.length; k++)
+	{
+		labels.push(LabelMgr.labelScreen(lines[k], 30, bottom - 38 * (lines.length - 1 - k), true, size, "#ffffff"));
+	}
+}
+
 // Angular diameter of the disc. Stellarium includes the rings, but the ones of Uranus and
 // Neptune can hardly be seen
 function disc_size(name, info)
@@ -65,12 +97,41 @@ function separation(a, b)
 	return Math.acos(Math.min(1.0, Math.max(-1.0, c))) / DEG;
 }
 
-// Stars and planets off: hides the jumps in place and time
+// Calls step(progress), from 0 to 1, during some seconds. It looks at the clock because the
+// waits take longer than requested if Stellarium is busy
+function animate(seconds, step)
+{
+	var start = new Date().getTime();
+	var progress = 0;
+	while (progress < 1)
+	{
+		progress = Math.min(1, (new Date().getTime() - start) / (1000 * seconds));
+		step(progress);
+		wait(0.03);
+	}
+}
+
+// Black image over the whole screen: hides the jumps in place and time
+var is_black = false;
 function black(flag)
 {
-	StarMgr.setFlagStars(!flag);
-	SolarSystem.setFlagPlanets(!flag);
-	MilkyWay.setFlagShow(!flag);
+	if (flag == is_black)
+	{
+		return;
+	}
+	is_black = flag;
+	animate(FADE, function(t)
+	{
+		ScreenImageMgr.setImageAlpha("black", Math.max(MIN_ALPHA, flag ? t : 1 - t));
+	});
+}
+
+// Moves away from the object while the view gets dark
+function leave(info)
+{
+	StelMovementMgr.zoomTo(Math.min(60, info["size-dd"] * 12), 2 * FADE);
+	wait(FADE / 2);
+	black(true);
 }
 
 function track(name)
@@ -91,7 +152,7 @@ function find_good_light(target, period)
 	{
 		var jd = start + k * period / SAMPLES;
 		core.setJDay(jd);
-		core.wait(0.06);
+		wait(0.04);
 		var angle = separation(core.getObjectInfo(target), core.getObjectInfo("Sun"));
 		// Only while the lit part grows
 		if (angle > previous && Math.abs(angle - 120) < best_error)
@@ -102,7 +163,7 @@ function find_good_light(target, period)
 		previous = angle;
 	}
 	core.setJDay(best);
-	core.wait(0.1);
+	wait(0.1);
 }
 
 // Shows the target from another object of the same system
@@ -112,18 +173,19 @@ function close_up(index, from, period, duration)
 	black(true);
 	core.setTimeRate(0);
 	core.setObserverLocation(0, 90, 0, 0, "", from);
-	core.wait(0.6);
+	wait(0.2);
 	find_good_light(target, period);
 	track(target);
 	var info = core.getObjectInfo(target);
-	StelMovementMgr.zoomTo(Math.min(60, info["size-dd"] * 40), 0);
-	core.wait(0.5);
-	black(false);
-	say(index);
+	StelMovementMgr.zoomTo(Math.min(60, info["size-dd"] * 12), 0);
+	wait(0.3);
 	// One orbit in 4 minutes: the light changes slowly
 	core.setTimeRate(period * 86400 / 240);
 	StelMovementMgr.zoomTo(info["size-dd"] * FILL, 4);
-	core.wait(4 + duration);
+	black(false);
+	say(index);
+	wait(4 - FADE + duration);
+	leave(core.getObjectInfo(target));
 	core.setTimeRate(0);
 }
 
@@ -132,7 +194,7 @@ core.setDate("now");
 core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
 LandscapeMgr.setFlagAtmosphere(atmosphere);
 SolarSystem.setFlagUseObjModels(true); // real shapes of the small moons
-black(false);
+ScreenImageMgr.createScreenImage("black", "paintings/black.png", 0, 0, 1.0, true, MIN_ALPHA, 0);
 var had_meteors = false;
 if (core.isModuleLoaded("MeteorShowers"))
 {
@@ -152,12 +214,12 @@ if (audio.length == objects.length)
 // 1. Find the planet in the sky and get closer: first the region of the sky, then the disc
 core.selectObjectByName(planet, true);
 StelMovementMgr.setFlagTracking(true);
-core.wait(4);
+wait(4);
 var info = core.getObjectInfo(planet);
 say(0);
-core.wait(3);
+wait(3);
 StelMovementMgr.zoomTo(20, 4);
-core.wait(5);
+wait(5);
 core.selectObjectByName(planet, false);
 StelMovementMgr.setFlagTracking(true);
 info = core.getObjectInfo(planet);
@@ -165,27 +227,30 @@ var planet_size = disc_size(planet, info);
 var planet_fov = planet_size * FILL;
 var star_scale = StelSkyDrawer.getAbsoluteStarScale();
 StelSkyDrawer.setAbsoluteStarScale(0.4 * star_scale); // less glare around the moons
+show_day_year(planet);
 if (planet_fov >= MIN_FOV / 1.5 || moons.length == 0)
 {
 	StelMovementMgr.zoomTo(Math.max(MIN_FOV, planet_fov), 8);
-	core.wait(9);
+	wait(9);
 	// The planet turns: 10 simulated minutes per second
 	core.setTimeRate(600);
-	core.wait(planet_time);
+	wait(planet_time);
 }
 else
 {
 	// Too small from the Earth (Pluto): look at it from its first moon
 	StelMovementMgr.zoomTo(0.05, 6);
-	core.wait(7);
+	wait(7);
 	close_up(0, moons[0], PERIODS[moons[0]], planet_time);
 	black(true);
 	core.setObserverLocation(home["longitude"], home["latitude"], home["altitude"], 0, "", "Earth");
 	core.setDate("now");
 	track(planet);
-	core.wait(0.5);
+	wait(0.5);
 	black(false);
 }
+
+hide_text();
 
 if (moons.length > 0)
 {
@@ -210,21 +275,23 @@ if (moons.length > 0)
 		shortest = Math.min(shortest, PERIODS[moons[m]]);
 	}
 	StelMovementMgr.zoomTo(Math.max(MIN_FOV, system_fov_factor * widest, 6 * planet_size), 5);
-	core.wait(6);
+	wait(6);
 	// The fastest moon makes one orbit in 12 seconds
 	core.setTimeRate(shortest * 86400 / 12);
-	core.wait(system_time);
+	wait(system_time);
 	core.setTimeRate(0);
-	core.wait(2);
+	wait(1);
 
-	// 3. The moons, one by one
+	// 3. The moons, one by one. The view moves towards the first one before the jump
+	track(moons[0]);
+	StelMovementMgr.zoomTo(Math.max(MIN_FOV, 3 * planet_size), 3);
+	wait(2);
+	black(true);
 	StelSkyDrawer.setAbsoluteStarScale(star_scale);
 	for (var m = 0; m < moons.length; m++)
 	{
 		close_up(m + 1, planet, PERIODS[moons[m]], moon_time);
 	}
-	black(true);
-	core.wait(0.6);
 }
 
 StelSkyDrawer.setAbsoluteStarScale(star_scale);
@@ -241,7 +308,8 @@ core.setMountMode("azimuthal");
 if (moons.length > 0)
 {
 	StelMovementMgr.zoomTo(sky_fov, 0);
-	core.wait(0.5);
+	wait(0.3);
 	black(false);
 }
+ScreenImageMgr.deleteImage("black");
 StelMovementMgr.zoomTo(final_fov, 8);

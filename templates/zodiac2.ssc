@@ -42,14 +42,14 @@ for(i=0; i<constellations.length; i++)
 	{
 		core.playSound(constellations[i]);
 	}
-	core.wait(delay1);
+	wait(delay1);
 }
 
-core.wait(delay1);
+wait(delay1);
 GridLinesMgr.setFlagEclipticLine(true);
 ConstellationMgr.setFlagBoundaries(true);
 
 ConstellationMgr.setFlagLabels(false);
 SolarSystem.setFlagLabels(true);
-core.wait(delay2);
+wait(delay2);
 GridLinesMgr.setFlagEclipticLine(false);

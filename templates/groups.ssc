@@ -38,7 +38,7 @@ if (play_audio == true){
 core.selectObjectByName(constellations[0]);
 StelMovementMgr.autoZoomIn(6);
 StelMovementMgr.zoomTo(initial_fov,1);
-core.wait(delay1);
+wait(delay1);
 
 
 for(i=1; i<constellations.length; i++)
@@ -48,10 +48,10 @@ for(i=1; i<constellations.length; i++)
 		core.playSound(constellations[i]);
 	}
 	core.selectObjectByName(constellations[i]);
-	core.wait(delay1);
+	wait(delay1);
 }
 
-core.wait(delay_stars_only);
+wait(delay_stars_only);
 ConstellationMgr.setArtIntensity(0.7);
 
 

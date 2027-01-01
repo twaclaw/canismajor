@@ -35,18 +35,18 @@ for (i=0; i<constellations.length; i++)
 	core.selectObjectByName(objName);
 	StelMovementMgr.autoZoomIn(6);
 	StelMovementMgr.zoomTo(40,0.5*delay_stars_only);
-	core.wait(delay_stars_only);
+	wait(delay_stars_only);
 	ConstellationMgr.setFlagLines(true);
 	StarMgr.setFlagLabels(true);
-	core.wait(delay2);
+	wait(delay2);
 	StarMgr.setFlagLabels(false);
 	ConstellationMgr.setFlagArt(true);
-	core.wait(delay_art);
+	wait(delay_art);
 	StelMovementMgr.zoomTo(80,8);
 	ConstellationMgr.setFlagIsolateSelected(false);
-	core.wait(delay2);
+	wait(delay2);
 	ConstellationMgr.setFlagArt(false);
-	core.wait(delay2);
+	wait(delay2);
 	ConstellationMgr.setFlagLines(false);
 }
 

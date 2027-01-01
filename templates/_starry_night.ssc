@@ -15,6 +15,7 @@ var end_fov = _END_FOV;
 var date = _NIGHT_DATE;
 var sky_time = _SKY_TIME;
 var labels_after = _NAMES_AFTER;
+var pairing_time = _PAIRING_TIME;
 
 var PAINTING_ASPECT = 1879 / 1500;
 var PAINTING_SIZES = [180, 215, 255, 300, 350, 400, 430, 470, 510, 550, 600, 650, 700, 760, 820, 890, 960, 1036, 1120,
@@ -30,6 +31,25 @@ if (core.isModuleLoaded("MeteorShowers"))
 	MeteorShowers.setEnableMarker(false);
 }
 
+// Objects of the sky identified in the painting by Kim et al. (2026): the Moon, Venus and the
+// stars of the Hyades. The other stars of the painting have no known counterpart.
+// Center (x, y) and radius of the circle around each one in the painting, as fractions of its
+// width (x) and height (y, radius). There is an image of a dot for each color.
+var PAIRS = [
+	{ object: "Moon", name: "Moon", label: "above", x: 0.890, y: 0.183, radius: 0.130, sky_radius: 22, color: "ffb040" },
+	{ object: "Venus", name: "Venus", label: "below", x: 0.361, y: 0.529, radius: 0.085, sky_radius: 18, color: "ffffff" },
+	{ object: "HIP 21421", name: "Aldebaran", label: "left", x: 0.146, y: 0.481, radius: 0.047, sky_radius: 11, color: "ff6060" },
+	{ object: "HIP 20894", name: "θ", label: "below", x: 0.334, y: 0.335, radius: 0.040, sky_radius: 11, color: "ff80ff" },
+	{ object: "HIP 20205", name: "γ", label: "above", x: 0.608, y: 0.105, radius: 0.060, sky_radius: 11, color: "60ff80" },
+	{ object: "HIP 20455", name: "δ", label: "above", x: 0.352, y: 0.064, radius: 0.047, sky_radius: 11, color: "60e0ff" },
+	{ object: "HIP 20889", name: "ε", label: "above", x: 0.122, y: 0.070, radius: 0.058, sky_radius: 11, color: "ffff60" }
+];
+var DOT_SIZE = 5; // pixels, size of the images of the dots
+var DOT_STEP = 10; // pixels between dots
+var painting = {}; // position of the painting on the screen
+var dots = 0;
+var pair_names = [];
+
 // Shows the painting with its center at a fraction x of the width of the screen, as big as
 // possible inside a fraction of the width and of the height. Stellarium scales images
 // without smoothing, so there are copies in several sizes.
@@ -44,11 +64,16 @@ function show_painting(x, max_width, max_height)
 			height = PAINTING_SIZES[i];
 		}
 	}
+	painting = {
+		left: x * core.getScreenWidth() - height * PAINTING_ASPECT / 2,
+		top: (core.getScreenHeight() - height) / 2,
+		width: height * PAINTING_ASPECT,
+		height: height
+	};
 	ScreenImageMgr.createScreenImage("painting", "paintings/starry_night_" + height + ".jpg",
-		x * core.getScreenWidth() - height * PAINTING_ASPECT / 2,
-		(core.getScreenHeight() - height) / 2, 1.0, false, 1.0, 2);
+		painting.left, painting.top, 1.0, false, 1.0, 2);
 	ScreenImageMgr.showImage("painting", true);
-	core.wait(2);
+	wait(2);
 }
 
 var drawn_size = "";
@@ -77,7 +102,7 @@ function place_painting(alone)
 function hide_painting()
 {
 	ScreenImageMgr.showImage("painting", false);
-	core.wait(2);
+	wait(2);
 	ScreenImageMgr.deleteImage("painting");
 }
 
@@ -170,10 +195,10 @@ function scene(date, alt, az, fov)
 	core.setDate(date, "utc");
 	core.moveToAltAzi(alt, az, 0.1);
 	StelMovementMgr.zoomTo(fov, 0);
-	core.wait(1);
+	wait(1);
 	show_labels(true);
 	black(false);
-	core.wait(2);
+	wait(2);
 }
 
 function run_time(rate, seconds, with_time)
@@ -181,7 +206,7 @@ function run_time(rate, seconds, with_time)
 	core.setTimeRate(rate);
 	for (var i = 0; i < seconds * 5; i++)
 	{
-		core.wait(0.2);
+		wait(0.2);
 		if (core.getScreenHeight() != labels_height)
 		{
 			show_labels(with_time); // the size of the window has changed
@@ -193,6 +218,106 @@ function run_time(rate, seconds, with_time)
 	LabelMgr.setLabelText(labels[1], date_text(with_time));
 }
 
+function draw_dot(color, x, y)
+{
+	ScreenImageMgr.createScreenImage("dot" + dots, "paintings/dot_" + color + ".png",
+		x - DOT_SIZE / 2, y - DOT_SIZE / 2, 1.0, true, 1.0, 0);
+	dots++;
+}
+
+function draw_circle(color, x, y, radius)
+{
+	var count = Math.max(12, Math.round(2 * Math.PI * radius / DOT_STEP));
+	for (var i = 0; i < count; i++)
+	{
+		var angle = 2 * Math.PI * i / count;
+		draw_dot(color, x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+	}
+}
+
+// Position of an object of the sky on the screen. Stellarium gives it in physical pixels, but
+// places the images in logical ones: on high density displays they are different. The center
+// of the view is always at half the height of the screen, which gives the ratio.
+function sky_position(object)
+{
+	var center = core.getScreenXYFromAltAzi(core.getViewAltitudeAngle(), core.getViewAzimuthAngle());
+	var ratio = center["y"] / (core.getScreenHeight() / 2);
+	var info = core.getObjectInfo(object);
+	var position = core.getScreenXYFromAltAzi(info["altitude"], info["azimuth"]);
+	return { x: position["x"] / ratio, y: position["y"] / ratio };
+}
+
+// Circles around an object in the sky and in the painting, joined by a line
+function draw_pair(pair)
+{
+	var sky = sky_position(pair.object);
+	var x = painting.left + pair.x * painting.width;
+	var y = painting.top + pair.y * painting.height;
+	var radius = pair.radius * painting.height;
+	draw_circle(pair.color, sky.x, sky.y, pair.sky_radius);
+	draw_circle(pair.color, x, y, radius);
+
+	var dx = x - sky.x;
+	var dy = y - sky.y;
+	var distance = Math.sqrt(dx * dx + dy * dy);
+	for (var d = pair.sky_radius + DOT_STEP; d < distance - radius - DOT_STEP / 2; d += DOT_STEP)
+	{
+		draw_dot(pair.color, sky.x + dx * d / distance, sky.y + dy * d / distance);
+	}
+	var label_x = sky.x - 4 * pair.name.length;
+	var label_y = sky.y + pair.sky_radius + 6;
+	if (pair.label == "above")
+	{
+		label_y = sky.y - pair.sky_radius - 24;
+	}
+	else if (pair.label == "left")
+	{
+		label_x = sky.x - pair.sky_radius - 8 - 8 * pair.name.length;
+		label_y = sky.y - 10;
+	}
+	pair_names.push(LabelMgr.labelScreen(pair.name, label_x, label_y, true, 15, "#" + pair.color));
+}
+
+function hide_pairs()
+{
+	for (var i = 0; i < dots; i++)
+	{
+		ScreenImageMgr.deleteImage("dot" + i);
+	}
+	dots = 0;
+	for (var j = 0; j < pair_names.length; j++)
+	{
+		LabelMgr.deleteLabel(pair_names[j]);
+	}
+	pair_names = [];
+}
+
+// Joins the objects in the sky to the ones in the painting, one after the other, and then
+// leaves the view as it was
+function show_pairs(seconds)
+{
+	for (var i = 0; i < PAIRS.length; i++)
+	{
+		draw_pair(PAIRS[i]);
+		wait(1);
+	}
+	for (var t = PAIRS.length; t < seconds; t += 0.5)
+	{
+		if (core.getScreenWidth() + "x" + core.getScreenHeight() + false != drawn_size)
+		{
+			hide_pairs(); // the size of the window has changed
+			show_labels(true);
+			place_painting(false);
+			for (var j = 0; j < PAIRS.length; j++)
+			{
+				draw_pair(PAIRS[j]);
+			}
+		}
+		wait(0.5);
+	}
+	hide_pairs();
+}
+
 core.setTimeRate(0);
 go_to(place);
 
@@ -201,21 +326,23 @@ black(true);
 for (var i = 0; i < painting_time * 2; i++)
 {
 	place_painting(true);
-	core.wait(0.5);
+	wait(0.5);
 }
 hide_painting();
 
 // The sky is on the left side of the screen. The painting is on the right, over a black
 // panel, so it does not cover any part of the view of the sky.
 StelMovementMgr.moveViewport(-50 * PANEL, 0, 0);
-core.wait(0.5);
+wait(0.5);
 place_painting(false);
 
 // Same framing as the painting: Venus at the lower left, the Moon at the upper right
 scene(date, 18, 86, sky_fov);
 run_time(60, labels_after, true);
+show_pairs(pairing_time);
+wait(3);
 show_names(true);
-core.wait(sky_time - labels_after);
+wait(sky_time - labels_after);
 show_names(false);
 ScreenImageMgr.deleteAllImages();
 StelMovementMgr.moveViewport(0, 0, 0);
@@ -234,7 +361,7 @@ if (had_meteors)
 	MeteorShowers.setEnableMarker(true);
 }
 StelMovementMgr.zoomTo(end_fov, 0);
-core.wait(0.5);
+wait(0.5);
 StarMgr.setFlagStars(true);
 SolarSystem.setFlagPlanets(true);
 MilkyWay.setFlagShow(true);

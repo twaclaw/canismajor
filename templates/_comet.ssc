@@ -40,33 +40,33 @@ core.setObserverLocation(place[0], place[1], place[2], 0, "", "Earth");
 core.setDate(date, "utc");
 LandscapeMgr.setFlagAtmosphere(atmosphere);
 LandscapeMgr.setFlagLandscape(show_landscape);
-core.wait(0.5);
+wait(0.5);
 core.moveToAltAzi(wide_fov / 4, core.getObjectInfo(comet)["azimuth"], 2);
 StelMovementMgr.zoomTo(wide_fov, 2);
-core.wait(3);
+wait(3);
 core.selectObjectByName(comet, true);
 core.setTimeRate(rise_rate);
-core.wait(rise_time);
+wait(rise_time);
 
 // 2. Through the telescope: the tails appear
 core.setTimeRate(1);
 core.moveToSelectedObject(3);
-core.wait(3.2);
+wait(3.2);
 core.selectObjectByName(comet, false);
 StelMovementMgr.setFlagTracking(true); // after the selection, which stops the tracking
 StelMovementMgr.zoomTo(tail_fov, 8);
 StelMovementMgr.moveViewport(0, -25, 8);
-core.wait(11);
+wait(11);
 
 // 3. Some days in a few seconds
 LandscapeMgr.setFlagLandscape(false);
 core.setMountMode("equatorial");
 StelMovementMgr.moveViewport(-25, 0, 2);
-core.wait(2);
+wait(2);
 core.setTimeRate(travel_days * 86400 / travel_time);
-core.wait(travel_time);
+wait(travel_time);
 core.setTimeRate(1);
-core.wait(1);
+wait(1);
 
 // 4. Close up of the nucleus
 SolarSystem.setFlagUseObjModels(true);
@@ -74,19 +74,19 @@ SolarSystem.setMinorBodyScale(nucleus_scale);
 SolarSystem.setFlagMinorBodyScale(true);
 StelMovementMgr.moveViewport(0, 0, 3);
 StelMovementMgr.zoomTo(nucleus_fov, 10);
-core.wait(6);
+wait(6);
 core.setTimeRate(turn_rate);
-core.wait(4 + nucleus_time);
+wait(4 + nucleus_time);
 core.setTimeRate(1);
 
 // 5. Back to the comet and home
 StelMovementMgr.zoomTo(tail_fov, 5);
-core.wait(6);
+wait(6);
 SolarSystem.setFlagMinorBodyScale(false);
 SolarSystem.setMinorBodyScale(scale);
 SolarSystem.setFlagUseObjModels(had_models);
 StelMovementMgr.zoomTo(end_fov, 5);
-core.wait(5);
+wait(5);
 StelMovementMgr.setFlagTracking(false);
 core.selectObjectByName("", false);
 if (had_meteors)

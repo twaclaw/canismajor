@@ -123,10 +123,10 @@ Exoplanets.setFlagShowExoplanetsDesignations(false);
 Exoplanets.setFlagShowExoplanets(true);
 ConstellationMgr.setFlagIsolateSelected(false);
 ConstellationMgr.setFlagLines(true);
-core.wait(6);
+wait(6);
 
 StelMovementMgr.moveViewport(-50 * PANEL, 0, 1);
-core.wait(1);
+wait(1);
 ScreenImageMgr.createScreenImage("panel", "paintings/black.png",
 	(1 - PANEL) * core.getScreenWidth(), 0, 1.0, true, 1.0, 1);
 
@@ -138,10 +138,10 @@ for (var p = 0; p < names.length; p++)
 	core.selectObjectByName(planet["star"], true);
 	var info = core.getObjectInfo(planet["star"]);
 	core.moveToSelectedObject(3);
-	core.wait(3.2);
+	wait(3.2);
 	StelMovementMgr.setFlagTracking(true);
 	StelMovementMgr.zoomTo(star_fov, 4);
-	core.wait(2);
+	wait(2);
 	show_labels(name, info);
 	if (planet["picture"])
 	{
@@ -151,7 +151,7 @@ for (var p = 0; p < names.length; p++)
 	{
 		core.playSound(name);
 	}
-	core.wait(planet["delay"] || default_delay);
+	wait(planet["delay"] || default_delay);
 
 	hide_labels();
 	if (planet["picture"])
@@ -159,7 +159,7 @@ for (var p = 0; p < names.length; p++)
 		hide_picture();
 	}
 	StelMovementMgr.zoomTo(wide_fov, 3);
-	core.wait(3);
+	wait(3);
 }
 
 StelMovementMgr.setFlagTracking(false);

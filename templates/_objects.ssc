@@ -46,7 +46,7 @@ for (i=0; i < objects.length; i++)
 	core.selectObjectByName(objName, true);
 }
 
-core.wait(delay2);
+wait(delay2);
 for (i=0; i < objects.length; i++)
 {
  objName = objects[i];
@@ -56,7 +56,7 @@ for (i=0; i < objects.length; i++)
 
 SolarSystem.setFlagLabels(true);
 
-core.wait(6 + delay1);
+wait(6 + delay1);
 
 core.setObserverLocation(loc["longitude"], loc["latitude"], loc["altitude"], 10, "", "Earth");
 

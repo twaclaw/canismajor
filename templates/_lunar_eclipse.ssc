@@ -83,14 +83,14 @@ core.setTimeRate(0);
 core.setMountMode("equatorial");
 core.setObserverLocation(longitude, latitude, 0, 0, "", "Earth");
 core.setDate(date_start, "utc");
-core.wait(1);
+wait(1);
 
 core.selectObjectByName("Moon", false);
 StelMovementMgr.setFlagTracking(true);
 StelMovementMgr.zoomTo(moon_fov, 4);
-core.wait(5);
+wait(5);
 show_shadow(true);
-core.wait(3);
+wait(3);
 
 core.setTimeRate(rate_fast);
 
@@ -113,15 +113,15 @@ while (state < 4 && iter < MAX_ITER)
 	{
 		// Totality: hide the circles to see the red Moon, then look at it among the stars
 		state = 2;
-		core.wait(4);
+		wait(4);
 		core.setTimeRate(0);
 		show_shadow(false);
-		core.wait(pause);
+		wait(pause);
 		StelMovementMgr.zoomTo(sky_fov, 5);
-		core.wait(5);
-		core.wait(pause);
+		wait(5);
+		wait(pause);
 		StelMovementMgr.zoomTo(moon_fov, 4);
-		core.wait(4);
+		wait(4);
 		show_shadow(true);
 		core.setTimeRate(rate_slow);
 	}
@@ -139,12 +139,12 @@ while (state < 4 && iter < MAX_ITER)
 		state = 4;
 	}
 
-	core.wait(0.1);
+	wait(0.1);
 	iter++;
 }
 
 core.setTimeRate(0);
-core.wait(3);
+wait(3);
 
 show_shadow(false);
 core.setTimeRate(1);

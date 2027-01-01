@@ -105,6 +105,16 @@ scripts:
       _MOON_TIME: 6 # seconds for the close up of every moon
       _FINAL_FOV: 120
       _ATMOSPHERE: false
+      # Shown below the planet. The day is the time from one noon to the next
+      _DAY_YEAR:
+        mercury: ["En Mercurio, un día dura 176 días de la Tierra", "Un año dura 88 días: ¡menos que un día!"]
+        venus: ["En Venus, un día dura 117 días de la Tierra", "Un año dura 225 días de la Tierra"]
+        mars: ["En Marte, un día dura 24 horas y 40 minutos", "Un año dura 687 días de la Tierra, casi 2 años"]
+        jupiter: ["En Júpiter, un día dura casi 10 horas", "Un año dura casi 12 años de la Tierra"]
+        saturn: ["En Saturno, un día dura casi 11 horas", "Un año dura 29 años y medio de la Tierra"]
+        uranus: ["En Urano, un día dura unas 17 horas", "Un año dura 84 años de la Tierra"]
+        neptune: ["En Neptuno, un día dura unas 16 horas", "Un año dura 165 años de la Tierra"]
+        pluto: ["En Plutón, un día dura más de 6 días de la Tierra", "Un año dura 248 años de la Tierra"]
       _OBJECTS_LIST:
         - Mercury
 
@@ -217,23 +227,21 @@ scripts:
       _PAINTING_TIME: 6 # seconds with the painting alone
       _NIGHT_DATE: '"1889-07-22T02:25:00"' # UTC
       _SKY_FOV: 30
-      _SKY_TIME: 40 # seconds with the sky and the painting side by side
-      _NAMES_AFTER: 12 # seconds until the names of the stars and planets appear
+      _SKY_TIME: 40 # seconds with the sky and the painting side by side, without the pairing
+      _NAMES_AFTER: 12 # seconds until the pairing, the names of the stars and planets appear after it
+      _PAIRING_TIME: 14 # seconds with the objects in the sky joined to the ones in the painting
       _END_FOV: 120
 
-  # Conjunctions proposed as the star of Bethlehem, from Jerusalem and Bethlehem.
+  # Conjunctions proposed as the star of Bethlehem.
   # Astronomical years (-6 is 7 BC), Julian calendar, UTC
   magi:
     script_name: _magi.ssc
     args:
-      _JERUSALEM: '[35.2280, 31.7762, 786, "jerusalem", "Jerusalem"]'
       _BETHLEHEM: '[35.2076, 31.7043, 770, "bethlehem", "Bethlehem"]'
-      _DANCE_DATE: '"-0006-05-10T00:00:00"'
-      _DANCE_DAYS: 225
-      _DANCE_TIME: 30
-      _SATURN_DATE: '"-0006-12-05T16:10:00"'
-      _DAWN_DATE: '"-0002-08-12T01:45:00"'
+      _SATURN_DATE: '"-0006-12-05T16:00:00"'
+      _DAWN_DATE: '"-0002-08-12T01:35:00"'
       _DUSK_DATE: '"-0001-06-17T17:15:00"'
+      _OPENING: 30 # seconds, the star crosses the sky without any text
       _WIDE_FOV: 80
       _PAUSE: 6
       _END_FOV: 120
@@ -250,7 +258,7 @@ scripts:
     args:
       _WIDE_FOV: 70
       _STAR_FOV: 2
-      _DELAY: 8 # seconds that every planet is shown
+      _DELAY: 15 # seconds that every planet is shown
       _END_FOV: 120
       _ATMOSPHERE: false
       _PLANETS:
@@ -309,7 +317,9 @@ scripts:
     args:
       _SATELLITE: '"NORAD 25544"'
       _SUN_ALTITUDE: -10 # at the place of the pass: dark sky, station still in sunlight
-      _PASS_RATE: 10 # simulated seconds per real second
+      _LEAD: 3 # minutes of the pass before the station is highest
+      _RISE_RATE: 20 # simulated seconds per real second, until the close up
+      _PASS_RATE: 10 # the same, for the rest
       _WIDE_FOV: 110
       _CLOSE_FOV: 5
       _CLOSE_TIME: 5
@@ -340,6 +350,79 @@ scripts:
       _END_FOV: 120
       _SHOW_LANDSCAPE: true
       _ATMOSPHERE: false
+
+  # The asteroid that killed the dinosaurs. The orbit is invented, nobody knows the real one.
+  # Needs scripts/install_dinosaurs_model.py
+  dinosaurs:
+    script_name: _dinosaurs.ssc
+    args:
+      _IMPACT_DATE: '"2027-05-10T12:00:00"' # UTC, fixed by the orbits in models/dinosaurs
+      _ORBIT_DAYS: 500
+      _ORBIT_TIME: 14 # seconds
+      _ORBIT_FOV: 8
+      _CHASE_HOURS: 6 # before the impact
+      _CHASE_TIME: 24
+      _CHASE_FOV: 60
+      _FALL_MINUTES: 14 # last part, seen from above the Earth
+      _FALL_TIME: 8
+      _EARTH_FOV: 45
+      _FRAME_TIME: 1 # seconds, for every step of the dust around the Earth
+      _PAUSE: 6
+      _END_FOV: 120
+      _LANGUAGE: '"es"' # one of the languages below
+      _TEXTS:
+        es:
+          asteroid: "Asteroide"
+          earth: "Tierra"
+          orbit:
+            title: "Hace 66 millones de años, un asteroide venía hacia la Tierra"
+            detail: "Nadie conoce su camino exacto: este es inventado"
+          size:
+            title: "Medía unos 10 km, tan grande como una ciudad"
+            detail: "Aquí se ve mucho más grande de lo que era. Su forma es la del asteroide Bennu (NASA)"
+          speed:
+            title: "Viajaba a unos 20 km por segundo"
+            detail: "Los continentes de la Tierra no estaban donde están hoy"
+          impact:
+            title: "El choque abrió un cráter de 180 km en lo que hoy es México"
+            detail: "Polvo y rocas calientes volaron por todo el mundo"
+          dust:
+            title: "El polvo tapó el Sol, y el mundo quedó oscuro y frío"
+            detail: "Desaparecieron tres de cada cuatro especies de animales y plantas"
+          crater:
+            title: "El cráter sigue ahí, enterrado bajo Yucatán, en México"
+            detail: "Su borde es la línea curva y tenue de arriba a la izquierda. Imagen: NASA/JPL"
+          gravity:
+            title: "Sus anillos aparecen cuando los científicos miden la gravedad"
+            detail: "Imagen: NASA, V. L. Sharpton"
+          birds:
+            title: "Algunos dinosaurios pequeños sobrevivieron: hoy los llamamos aves"
+        en:
+          asteroid: "Asteroid"
+          earth: "Earth"
+          orbit:
+            title: "66 million years ago, an asteroid was on its way to the Earth"
+            detail: "Nobody knows its exact path: this one is invented"
+          size:
+            title: "It was about 10 km wide, as big as a city"
+            detail: "It is drawn much bigger than it was. Its shape is the one of the asteroid Bennu (NASA)"
+          speed:
+            title: "It flew at about 20 km per second"
+            detail: "The continents of the Earth were not where they are today"
+          impact:
+            title: "The impact made a crater 180 km wide in what is now Mexico"
+            detail: "Hot dust and rock flew all around the world"
+          dust:
+            title: "Dust hid the Sun, and the world became dark and cold"
+            detail: "Three of every four species of animals and plants disappeared"
+          crater:
+            title: "The crater is still there, buried under Yucatan, Mexico"
+            detail: "Its edge is the faint curved line at the upper left. Image: NASA/JPL"
+          gravity:
+            title: "Its rings appear when scientists measure gravity"
+            detail: "Image: NASA, V. L. Sharpton"
+          birds:
+            title: "Some small dinosaurs survived: today we call them birds"
 
   perseus2:
     script_name: groups.ssc
