@@ -21,6 +21,8 @@ The application is designed in a way that it can run on a computer, such as a la
 
 ## Videos
 
+Videos of some of the scripts are [served here](https://twaclaw.github.io/canismajor/).
+
 [![YouTube Video T3EH-_-DCJs](https://img.youtube.com/vi/T3EH-_-DCJs/maxresdefault.jpg)](https://www.youtube.com/watch?v=T3EH-_-DCJs)
 
 
